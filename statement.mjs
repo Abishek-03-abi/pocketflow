@@ -1,0 +1,412 @@
+import {getDocument,GlobalWorkerOptions} from './pdf.min.mjs'
+GlobalWorkerOptions.workerSrc=new URL('./pdf.worker.min.mjs',import.meta.url).href
+const date=/^(?:\d{4}[-/.]\d\d?[-/.]\d\d?|\d\d?[-/ .](?:\d\d?|[a-z]{3,9})[-/ .](?:\d{4}|\d\d)|[a-z]{3,9} \d\d?,? \d{4})\b/i
+function normalize(raw,us){
+ let [d,m,y]=raw.replace(',','').split(/[-/ .]/)
+ if(d.length===4)[d,y]=[y,d]
+ else if(/^[a-z]/i.test(d)||us&&/^\d+$/.test(m))[d,m]=[m,d]
+ if(isNaN(+m))m='jan feb mar apr may jun jul aug sep oct nov dec'.split(' ').indexOf(m.slice(0,3).toLowerCase())+1
+ if(y.length===2)y='20'+y
+ let iso=[y,m,d].map(n=>String(n).padStart(2,'0')).join('-')
+ return !isNaN(Date.parse(iso))&&new Date(iso).toISOString().startsWith(iso)?iso:null
+}
+
+// Generic transaction-reference extraction (any bank/app, no hard-coded
+// names or values): labelled UTR / UPI Ref / Transaction ID, narration
+// patterns like UPI/DR/<ref>/ or /UPI/<ref>/, and standalone 12-digit UTRs.
+export function extractRef(text){
+ const t=String(text||'')
+ // UTR (12-digit, shared with bank) beats app Transaction ID.
+ const utr=t.match(/UTR(?:\s*(?:No\.?|Number))?\s*:?\s*(\d{12})\b/i)
+ if(utr)return utr[1]
+ const narration=t.match(/UPI[/\-](?:DR|CR)?[/\-]?(\d{12})\b/i)||t.match(/\b(\d{12})\b/)
+ if(narration)return narration[1]
+ const labelled=t.match(/(?:UPI Ref(?:erence)?(?: No\.?)?|Transaction ID|Txn ID|Reference(?: No\.?)?)\s*:?\s*([A-Za-z0-9]{8,})/i)
+ return labelled?labelled[1]:''
+}
+
+// Paytm UPI statements: page 1 is a summary, dates are yearless ("31 Mar"),
+// amounts look like "- Rs.100" / "+ Rs.45" and the year comes from the
+// statement period ("1 APR'25 - 31 MAR'26"). Resolve each yearless date to
+// the year that places it inside that period.
+export function paytmPeriod(text){
+ const m=text.match(/(\d{1,2})\s*([a-z]{3,9})'?(\d{2}|\d{4})\s*[-–—]\s*(\d{1,2})\s*([a-z]{3,9})'?(\d{2}|\d{4})/i)
+ if(!m)return null
+ const start=normalize(m[1]+' '+m[2]+' '+(m[3].length===2?'20'+m[3]:m[3]),false)
+ const end=normalize(m[4]+' '+m[5]+' '+(m[6].length===2?'20'+m[6]:m[6]),false)
+ return start&&end&&start<=end?[start,end]:null
+}
+export function paytmDate(day,month,period){
+ if(!period)return null
+ for(const y of [period[0].slice(0,4),period[1].slice(0,4)]){
+ const d=normalize(day+' '+month+' '+y,false)
+ if(d&&d>=period[0]&&d<=period[1])return d
+ }
+ return null
+}
+export function parsePaytmLine(line,period){
+ const m=line.trim().match(/^(\d{1,2})\s+([a-z]{3,9})\s+(.+?)\s+([+-])\s*(?:Rs\.?|INR|₹)\s*([\d,]+(?:\.\d{1,2})?)$/i)
+ if(!m)return null
+ let [,day,month,mid,sign,value]=m
+ // Received rows may show only the sender's name; the +/- sign carries
+ // direction. Reject only summary/account-table lines, not bare names.
+ if(/total money|payments? (?:made|received)|statement for/i.test(mid))return null
+ const d=paytmDate(day,month,period)
+ if(!d)return null
+ // Drop the Notes & Tags and Your Account columns that follow the name.
+ let n=mid.split(/\s+(?:Note|Tag):/i)[0]
+ .replace(/\s+(?:Indian Bank|State Bank(?: Of India)?|Central Bank(?: Of India)?|Bank Of [A-Za-z]+|HDFC Bank|ICICI Bank|Kotak(?: Mahindra)? Bank|Axis Bank|Punjab National Bank|Canara Bank|Union Bank(?: Of India)?|IDFC FIRST Bank|Yes Bank|Federal Bank|IndusInd Bank|UPI Lite|Paytm Payments Bank)\s*-\s*\d+\s*$/i,'')
+ .replace(/\s+(?:Other UPI|Kotak|Indian Bank|State Bank|Central Bank|HDFC|ICICI|Axis|UPI Lite)\s*$/i,'')
+ .replace(/\s+-\s*\d+\s*$/,'').replace(/\s+/g,' ').trim()
+ const cents=Math.round(Number(value.replaceAll(',',''))*100)
+ if(!n||!cents||!Number.isSafeInteger(cents))return null
+ if(sign==='-'&&/^received from\b/i.test(n)||sign==='+'&&/^(?:paid to|sent to|money sent to)\b/i.test(n))return null
+ return {d,n,v:sign==='-'?-cents:cents}
+}
+
+// OCR fallback for scanned / image-only PDFs. Runs only when embedded-text
+// parsing finds nothing. The engine is downloaded once from a CDN; page
+// images never leave the device. Results are always unverified: OCR can
+// misread digits, so the review attestation still applies.
+export function parseOcrText(text,us,page=1){
+ const rows=[];let skipped=0
+ for(const [i,rawLine] of text.split(/\n/).entries()){
+ const line=rawLine.replace(/[|]/g,' ').replace(/\s+/g,' ').trim()
+ const dm=line.match(date)
+ if(!dm||dm.index>2)continue
+ const rest=line.slice(dm.index+dm[0].length).trim()
+ const amounts=[...rest.matchAll(/([+-])?\s*(?:Rs\.?|INR|₹)?\s*([\d,]+\.\d{2})\s*(Dr|Cr|DR|CR)?\b/g)]
+ if(!amounts.length){skipped++;continue}
+ // Last amount is the balance when two or more are present and the
+ // transaction amount carries its own Dr/Cr or sign.
+ let pick=amounts[0]
+ if(amounts.length>1&&(amounts[0][1]||amounts[0][3]))pick=amounts[0]
+ else if(amounts.length>1)pick=amounts.at(-2)
+ const [,sign,value,kind]=pick
+ const n=rest.slice(0,pick.index).replace(/[-–—:]+$/,'').trim()
+ const d=normalize(dm[0],us)
+ let dashCol=/[-–—]\s*$/.test(rest.slice(0,pick.index))?-1:/^\s*[-–—]\s*(?:[\d,]+\.\d{2})?\s*$/.test(rest.slice(pick.index+pick[0].length))&&amounts.length>1?1:0
+ let dir=kind?(/dr/i.test(kind)?-1:1):sign==='-'?-1:sign==='+'?1:dashCol?dashCol:
+ /^(?:paid to|sent to|money sent to)\b/i.test(n)?-1:/^received from\b/i.test(n)?1:0
+ const cents=Math.round(Number(value.replaceAll(',',''))*100)
+ if(!d||!n||!dir||!cents||!Number.isSafeInteger(cents)){skipped++;continue}
+ rows.push({sourceRow:{page,line:i+1,raw:line},d,n,v:dir*cents})
+ }
+ return {rows,skipped}
+}
+async function ocrPdf(doc,us,onProgress){
+ onProgress?.('No readable text found. Loading OCR engine (first time downloads it)…')
+ let createWorker
+ try{const mod=await import('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.esm.min.js');createWorker=mod.createWorker||mod.default?.createWorker||(typeof mod.default==='function'?mod.default:undefined);if(!createWorker)throw Error('no createWorker')}
+ catch{throw Error('OCR engine could not load. Check your connection, or export CSV from your bank app.')}
+ const worker=await createWorker('eng')
+ try{
+ const rows=[];let skipped=0
+ for(let p=1;p<=doc.numPages;p++){
+ onProgress?.('OCR reading page '+p+' of '+doc.numPages+'… this can take a while.')
+ const page=await doc.getPage(p),viewport=page.getViewport({scale:2.5})
+ const canvas=document.createElement('canvas')
+ canvas.width=viewport.width;canvas.height=viewport.height
+ await page.render({canvasContext:canvas.getContext('2d'),viewport}).promise
+ const {data}=await worker.recognize(canvas)
+ const parsed=parseOcrText(data.text,us,p)
+ rows.push(...parsed.rows);skipped+=parsed.skipped
+ page.cleanup()
+ }
+ return {rows,skipped}
+ }finally{await worker.terminate()}
+}
+
+export async function read(bytes,us,password,onProgress){
+ const task=getDocument({data:bytes,password,isEvalSupported:false,useSystemFonts:true})
+ let numbered=false,opening,ending,wrap
+ let summary,period,expect=false,rows=[],skipped=0,empty=0,cols=[],balance=false,paytm=false,paytmExpect=null
+ try{
+ let doc
+ try{doc=await task.promise}catch(e){
+ if(e.name==='PasswordException')throw Error(e.code===1?'PDF locked. Enter the PDF password and review again.':'PDF password rejected. Check spaces and capital letters. Try opening the saved file in your PDF reader.')
+ if(e.name==='InvalidPDFException')throw Error('Invalid or incomplete PDF. Download the original again and select the saved copy.')
+ throw Error('PDF opening failed ('+(e.name||'reader error')+'). Check the file in a PDF reader or try a bank CSV.')
+ }
+ try{
+ for(let p=1;p<=doc.numPages;p++){
+ let page=await doc.getPage(p),{items}=await page.getTextContent(),lines=[]
+ for(let t of items.filter(t=>t.str?.trim()).sort((a,b)=>b.transform[5]-a.transform[5])){
+ let y=t.transform[5],l=lines.at(-1)
+ if(!l||l.y-y>3)lines.push(l={y,cells:[]})
+ l.cells.push({s:t.str.trim(),x:t.transform[4],w:t.width})
+ }
+ const short=shortActivity(lines.map(l=>l.cells.sort((a,b)=>a.x-b.x).map(t=>t.s).join(' ').replace(/\s+/g,' ').trim()))
+ if(short){
+ if(doc.numPages!==1)throw Error('Multi-page OUT/IN format needs review. Export CSV.')
+ return short
+ }
+ if(!lines.length)throw Error('Page '+p+' has no readable text. Export CSV.')
+ let start=rows.length,prev=null,phone=null
+ let rowNo=0
+ for(let {cells,y} of lines){
+ rowNo++
+ cells.sort((a,b)=>a.x-b.x)
+ let line=''
+ for(let t of cells){t.i=line.length;line+=t.s+' '}
+ const xAt=i=>{let t=cells.findLast(t=>t.i<=i);return t.x+t.w*(i-t.i)/t.s.length}
+ const source={page:p,line:rowNo,raw:line.trim()}
+ const bad=()=>{throw Error('Page '+p+', text row '+rowNo+' · '+line.trim().slice(0,110)+' · Unparsed transaction. Use CSV with Date, Description, Debit, Credit.')}
+ let span=line.match(/statement period\s*:?\s*(\d{4}-\d\d-\d\d)\s+to\s+(\d{4}-\d\d-\d\d)/i)
+ if(span)period=span.slice(1)
+ if(/passbook payments history|paytm statement/i.test(line))paytm=true
+ if(!period){const pp=paytmPeriod(line);if(pp&&(paytm||/'\d{2}\b/.test(line))){period=pp;paytm=true}}
+ if(paytm){
+ const cnt=line.match(/(\d+)\s+Payments? made\s+(\d+)\s+Payments? received/i)
+ if(cnt)paytmExpect={...(paytmExpect||{}),count:+cnt[1]+ +cnt[2]}
+ const tot=line.match(/-\s*(?:Rs\.?|₹)\s*([\d,]+(?:\.\d{1,2})?)\s+\+\s*(?:Rs\.?|₹)\s*([\d,]+(?:\.\d{1,2})?)/)
+ if(tot&&period)paytmExpect={...(paytmExpect||{}),debit:Math.round(Number(tot[1].replaceAll(',',''))*100),credit:Math.round(Number(tot[2].replaceAll(',',''))*100)}
+ if(/^page \d+ of \d+$/i.test(line.trim())||/date\s*&\s*time|transaction details.*your account.*amount/i.test(line))continue
+ const pr=parsePaytmLine(line,period)
+ if(pr){rows.push({sourceRow:source,...pr});phone={row:rows.at(-1),y};prev=null;continue}
+ if(/^\d{1,2}\s+[a-z]{3,9}\s+(?:paid to|received from|money sent to|sent to)\b/i.test(line.trim()))bad()
+ }
+ if(/opening balance\s+total debit\s+total credit\s+closing balance/i.test(line)){expect=true;prev=null;continue}
+ if(expect){
+ let values=line.match(/-?[\d,]+\.\d\d/g)
+ if(values?.length===4)summary=values.map(v=>Math.round(Number(v.replaceAll(',',''))*100))
+ expect=false
+ }
+ // Wrapped description lines: indented, no date, no decimal amount, close
+ // under the previous row. Covers Indian Bank payee continuations and SBI
+ // rows whose description sits on the next line. Reference/ID lines attach
+ // as evidence instead of polluting the description.
+ if(prev&&prev.y-y<16&&prev.y>y&&cells[0].x>60&&!line.match(date)&&!/\d[\d,]*\.\d{2}\b/.test(line)&&!/^(?:date|description|particulars|narration|opening balance|closing balance|page \d|this is|computer generated|generated|end of statement|statement generated)/i.test(line.trim())){
+ prev.row.sourceRow.raw+='\n'+line.trim()
+ const ref=line.match(/(?:UTR(?:\s*(?:No\.?|Number))?|Transaction ID|UPI Ref(?:erence)?(?: No\.?)?)\s*:?\s*([a-z0-9]{6,})/i)
+ if(ref)prev.row.ref=[prev.row.ref,ref[1]].filter(Boolean).join(' ')
+ else if(!/^(?:upi id|value date|note:|tag:)/i.test(line.trim())){
+ const extra=line.trim()
+ prev.row.n=/^description unavailable/i.test(prev.row.n)?extra:prev.row.n+(prev.row.n.endsWith('/')||extra.startsWith('/')?'':' ')+extra
+ }
+ prev.y=y;continue
+ }
+ if(rows.length&&!line.match(date)){
+ const orphanRef=extractRef(line)
+ if(orphanRef&&!/\d[\d,]*\.\d{2}\b/.test(line)){
+ const last=rows.at(-1)
+ if(!String(last.ref||'').includes(orphanRef))last.ref=[last.ref,orphanRef].filter(Boolean).join(' ')
+ last.sourceRow.raw+='\n'+line.trim();continue
+ }
+ }
+ prev=null
+ if(/#\s+Date\s+Description.*Withdrawal.*Deposit.*Balance/i.test(line)){
+ numbered=true;wrap=null;continue
+ }
+ if(numbered){
+ const values=cells.filter(t=>/^[\d,]+\.\d\d$/.test(t.s))
+ const cents=t=>Number(t.s.replace(/[,.]/g,''))
+ if(/Opening Balance/i.test(line)&&values.length===1){opening=cents(values[0]);continue}
+ if(/Savings Account\s*\(SA\)/i.test(line)&&values.length===2){ending=cents(values[1]);wrap=null;continue}
+ let match=line.match(/^(\d+)\s+(\d\d? [A-Za-z]{3} \d{4})\b/)
+ if(match){
+ let seq=Number(match[1]),d=normalize(match[2],false)
+ let amounts=values.slice(-2)
+ if(!d||seq!==rows.length+1||amounts.length!==2)throw Error('Check numbered entry '+seq+' on page '+p+'. Import stopped.')
+ let bal=cents(amounts[1]),v=bal-(rows.at(-1)?.bal??opening)
+ let right=amounts[0].x+amounts[0].w,edge=amounts[1].x+amounts[1].w
+ if(Math.abs(edge-556)<3&&Math.abs(right-(v<0?418:487))>3)throw Error("Debit or credit column mismatch at entry "+seq)
+ if(Math.abs(v)!==cents(amounts[0])||!v)throw Error('Running balance mismatch at entry '+seq+' on page '+p+'.')
+ let n=cells.slice(2,cells.indexOf(amounts[0])).filter(t=>t.x<270).map(t=>t.s).join(' ')
+ if(!n)throw Error('Missing description at entry '+seq)
+ rows.push({sourceRow:source,d,n,v,bal,ref:cells.slice(2,cells.indexOf(amounts[0])).filter(t=>t.x>=270).map(t=>t.s).join(' ')});wrap={y,p};continue
+ }
+ if(wrap&&wrap.p===p&&wrap.y-y<14&&cells[0].x>110&&cells[0].x<130){
+ rows.at(-1).sourceRow.raw+='\n'+line.trim();rows.at(-1).n+=' '+cells.filter(t=>t.x<270).map(t=>t.s).join(' ');wrap.y=y
+ }else wrap=null
+ continue
+ }
+ const header=line.trim().replace(/^(?:transaction statement|statement period|date range)\s*:?\s*/i,'')
+ const pieces=header.split(/\s+(?:to|[-–—])\s+/i)
+ if(pieces.length===2&&pieces.every(x=>x.match(date)?.[0]===x)){
+ const span=pieces.map(x=>normalize(x,us))
+ if(!span[0]||!span[1]||span[0]>span[1])bad()
+ period=span;phone=null;continue
+ }
+ if(phone && phone.y-y<48){
+ let time=line.match(/^(\d{1,2}:\d{2}(?::\d{2})?\s*(?:AM|PM)?)\b/i)
+ if(!time&&!line.match(date)&&/^\s*(?:\(?value\s*date|[\w.-]+@)/i.test(line)){
+ phone.row.n+=' '+line.trim();phone.row.sourceRow.raw+='\n'+line.trim()
+ }
+ if(time||/UTR|Transaction ID|UPI Ref|UPI ID/i.test(line))phone.row.sourceRow.raw+='\n'+line.trim()
+ if(time)phone.row.time=time[1].trim()
+ let ref=line.match(/(?:UTR(?:\s*(?:No\.?|Number))?|Transaction ID|UPI Ref(?:erence)?(?: No\.?)?)\s*:?\s*([a-z0-9]{6,})/i)
+ if(ref)phone.row.ref=[phone.row.ref,ref[1]].filter(Boolean).join(' ')
+ }
+ let dm=line.match(date)
+ if(dm)phone=null
+ if(!dm){
+ if(/^\d{1,4}[-/.]\d+[-/.]\d+/.test(line)&&/\d\.\d\d/.test(line))bad()
+
+ let heads=[...line.matchAll(/\b(dr|cr|withdrawals?|debits?|paid out|money out|deposits?|credits?|paid in|money in|balance|amount|amt)\b/gi)]
+ if(heads.length&&(/\b(date|description|particulars|narration|details|balance)\b/i.test(line)||heads.length>=2)&&!/\d\.\d\d/.test(line)){
+ balance=/balance/i.test(line)
+ cols=heads.filter(h=>!/amt|amount/i.test(h[0])).map(h=>({x:xAt(h.index+h[0].length/2),sign:/balance/i.test(h[0])?0:/withdraw|debit|out|^dr$/i.test(h[0])?-1:1}))
+ if(!cols.some(c=>c.sign===1)||!cols.some(c=>c.sign===-1))cols=[]
+ }
+ continue
+ }
+ if(/opening balance|closing balance|balance brought forward/i.test(line))continue
+ let d=normalize(dm[0],us)
+ const lead=line.slice(dm[0].length).trim()
+ if(/^(paid to|received from|sent to)\b/i.test(lead)&&!/\b(?:debit|credit|dr|cr)\s*(?:Rs\.?|INR|₹)?\s*[\d,.]+$/i.test(lead)){
+ const next=lines[rowNo]
+ if(next&&y-next.y<25){
+ const extra=next.cells.slice().sort((a,b)=>a.x-b.x).map(c=>c.s).join(' ')
+ if(/^(?:(?:debit|credit|dr|cr)\s*)?(?:Rs\.?|INR|₹)?\s*\d[\d,]*(?:\.\d{1,2})?$/i.test(extra)&&
+ (/\b(debit|credit|dr|cr)$/i.test(lead)||/^(debit|credit|dr|cr)\b/i.test(extra))){
+ line+=extra;source.raw+='\n'+extra
+ }
+ }
+ }
+ if(/^(paid to|received from|sent to)\s/i.test(line.slice(dm[0].length).trim())){
+ line=line.replace(/\b(DR|CR)\s+(?=(?:Rs\.?|INR|₹)?\s*\d)/i,(_,k)=>k.toUpperCase()==='DR'?'Debit ':'Credit ').replace(/Rs\.?\s*(?=[\d,]+(?:\.\d+)?\s*$)/i,'₹')
+ }
+ let payment=line.slice(dm[0].length).trim().match(/^(.+?)\s+(debit|credit)\s*(?:INR|₹)?\s*([\d,]+(?:\.\d{1,2})?)$/i)
+ if(payment&&d){
+ let [,description,kind,value]=payment
+ if(!/^(?:\d+|\d{1,3}(?:,\d{2})*,\d{3}|\d{1,3}(?:,\d{3})+)(?:\.\d{1,2})?$/.test(value))bad()
+ let cents=Math.round(Number(value.replaceAll(',',''))*100)
+ let debit=kind.toLowerCase()==='debit'
+ if(!Number.isSafeInteger(cents)||!cents||debit&&/^received from\b/i.test(description)||!debit&&/^(?:paid to|sent to)\b/i.test(description))bad()
+ rows.push({sourceRow:source,d,n:description,v:debit?-cents:cents});phone={row:rows.at(-1),y};continue
+ }
+ // SBI statements with split headers and separate reference / debit / credit cells.
+ const sbiSecond=lead.match(date)
+ if(sbiSecond&&normalize(sbiSecond[0],us)&&cells.length>=5&&Math.abs(cells[0].x-27)<4&&Math.abs(cells[1].x-82)<4){
+ const moneyCells=cells.filter(t=>t.x>=330)
+ const amount=t=>/^(?:\d+|\d{1,3}(?:,\d{2})*,\d{3}|\d{1,3}(?:,\d{3})+)\.\d{2}$/.test(t.s)
+ if(moneyCells.length===3&&moneyCells.every((t,i)=>Math.abs(t.x-[360,440,514][i])<25)){
+ const [dr,cr,bal]=moneyCells
+ const debit=amount(dr)&&cr.s==='-',credit=amount(cr)&&dr.s==='-'
+ if(!d||(!debit&&!credit)||!amount(bal))bad()
+ const value=t=>Math.round(Number(t.s.replaceAll(',',''))*100)
+ const n=cells.slice(2,-3).filter(t=>t.s!=='-').map(t=>t.s).join(' ')||'Description unavailable (review source)'
+ const row={sourceRow:source,d,n,v:debit?-value(dr):value(cr),bal:value(bal)}
+ rows.push(row);prev={row,y};continue
+ }
+ }
+ // SBI may print separate dashes for blank reference and amount cells.
+ const second=lead.match(date)
+ let placeholders=false
+ if(second&&balance&&cols.length===3&&cols.some(c=>c.sign===0)){
+ const col=x=>cols.reduce((a,b)=>Math.abs(a.x-x)<Math.abs(b.x-x)?a:b)
+ const nums=[...line.matchAll(/(?:^|\s)(\d[\d,]*\.\d{2})(?=\s|$)/g)]
+ if(nums.length===2){
+ const [amt,bal]=nums.map(m=>col(xAt(m.index+m[0].length-m[1].length/2)))
+ if(amt.sign&&bal.sign===0){
+ for(const t of cells){
+ if(!/^[-–—]$/.test(t.s))continue
+ const x=t.x+t.w/2
+ if(col(x).sign===-amt.sign&&Math.abs(x-col(x).x)<32||
+ (t.i<nums[0].index&&x<Math.min(...cols.map(c=>c.x))-35)){
+ line=line.slice(0,t.i)+' '+line.slice(t.i+1)
+ placeholders=true
+ }
+ }
+ }
+ }
+ }
+ let amounts=[...line.matchAll(/(?:^|\s)(?:dr\b\s*|cr\b\s*)?\(?[+−-]?\s*[₹$£€]?\s*\d[\d,]*\.\d{2}\)?(?:\s*(?:cr|dr)\b|-)?(?=\s|$)/gi)]
+ let values=amounts.map(a=>{
+ let v=Math.round(Number(a[0].replace(/[^\d.]/g,''))*100)
+ let x=xAt(a.index+a[0].search(/\d/)+a[0].replace(/^\D+/,'').split('.')[0].length/2)
+ let sign=cols.length?cols.reduce((a,b)=>Math.abs(a.x-x)<Math.abs(b.x-x)?a:b).sign:null
+ if(cols.length&&sign&&((sign===1&&/dr|[-−(]/i.test(a[0]))||(sign===-1&&/cr|\+/i.test(a[0]))))bad()
+ if(sign===null){
+ if(!/dr|cr|[+−(-]/i.test(a[0])&&!(balance&&a===amounts.at(-1)))bad()
+ sign=1
+ }
+ if(/dr|[-−(]/i.test(a[0])&&sign)sign=-1
+ else if(/cr/i.test(a[0])&&sign)sign=1
+ return {v:v*sign,a}
+ })
+ if(balance&&amounts.length>1)values.pop()
+ if(values.some(t=>!t.v&&/[1-9]/.test(t.a[0])))bad()
+ values=values.filter(t=>t.v)
+ let n=line.slice(dm[0].length,amounts[0]?.index).trim().replace(date,'').trim()
+ if(!n&&placeholders&&normalize(second[0],us)&&amounts.length===2&&values.length===1)n='Description unavailable (review source)'
+ if(!d||values.length!==1||!n||balance&&amounts.length<2){bad();continue}
+ let row={sourceRow:source,d,n,v:values[0].v,bal:balance?Math.round(Number(amounts.at(-1)[0].replace(/[^\d.]/g,''))*100)*(/dr|[-−(]/i.test(amounts.at(-1)[0])?-1:1):undefined}
+ rows.push(row);prev={row,y}
+ }
+ if(start===rows.length&&!summary&&!numbered&&!paytm)throw Error('No readable payments on page '+p+'. Check for scans or an unsupported layout.')
+ page.cleanup()
+ }
+ if(numbered){
+ if(ending===undefined||rows.at(-1)?.bal!==ending)throw Error('Could not reconcile the numbered statement with its closing balance. '+rows.length+' rows detected.')
+ summary=[opening,rows.reduce((n,t)=>n-Math.min(0,t.v),0),rows.reduce((n,t)=>n+Math.max(0,t.v),0),ending]
+ }
+ if(paytm&&paytmExpect?.count&&rows.length!==paytmExpect.count)throw Error('Paytm import incomplete: detected '+rows.length+' of '+paytmExpect.count+' payments from the statement summary. Import stopped rather than silently omitting rows.')
+ if(!rows.length)throw Error('No readable transactions. Use a text PDF with dates and decimal amounts, or export CSV. Scanned images need OCR.')
+ if(empty||skipped)throw Error('Incomplete PDF · '+skipped+' unparsed dated rows and '+empty+' unreadable pages. Try CSV.')
+ if(rows.some(t=>!Number.isSafeInteger(t.v)||!t.v||period&&(t.d<period[0]||t.d>period[1])))throw Error('Invalid amount or date outside statement period')
+ if(!summary&&rows.some(t=>t.bal!==undefined)&&![rows,[...rows].reverse()].some(a=>a.every((t,i)=>Number.isSafeInteger(t.bal)&&(!i||t.d>=a[i-1].d&&a[i-1].bal+t.v===t.bal))))throw Error('PDF running balances or dates disagree')
+ if(summary){
+ let [opening,debit,credit,closing]=summary,run=opening,dr=0,cr=0
+ for(let t of rows){
+ run+=t.v
+ if(t.v<0)dr-=t.v;else cr+=t.v
+ if(run!==t.bal||period&&(t.d<period[0]||t.d>period[1]))throw Error('A running balance or date differs from the statement on '+t.d+'. Import stopped. Try CSV.')
+ }
+ if(skipped||empty||run!==closing||debit!==dr||credit!==cr)throw Error('The extracted totals differ from the statement. Import stopped. Try CSV.')
+ }
+ for(const r of rows){const found=extractRef((r.ref||'')+' '+r.n+' '+(r.sourceRow?.raw||''));if(found&&!String(r.ref||'').includes(found))r.ref=[r.ref,found].filter(Boolean).join(' ')}
+ return {rows,skipped,empty,summary,period,method:numbered?'Sequence, amount and running balances checked against opening and closing. Debit and credit totals derived.':summary?'Opening plus each signed row matched its running balance. Both totals and closing matched the statement.':paytm?'Paytm layout: yearless dates resolved from the statement period, signs from the +/- amount. Totals not verified. Compare every row.':'Full statement totals unavailable. Compare every row.'}
+ }catch(e){
+ if(/no readable|has no readable text|unparsed transaction/i.test(e.message)){
+ try{
+ const ocr=await ocrPdf(doc,us,onProgress)
+ if(ocr.rows.length)return {rows:ocr.rows,skipped:ocr.skipped,empty:0,summary:null,period:undefined,method:'OCR fallback: no embedded text, pages read by on-device OCR. Digits can be misread. Compare every row, date, sign and total before adding.'}
+ throw Error('OCR found no dated transactions either. Export CSV from your bank app.')
+ }catch(ocrError){throw Error('PDF opened ('+doc.numPages+' pages). '+ocrError.message)}
+ }
+ throw Error('PDF opened ('+doc.numPages+' pages). Transaction check failed. '+e.message)}
+ }finally{await task.destroy()}
+}
+// Yearless transaction dates require an explicit, unambiguous same-month period.
+export function shortActivity(lines){
+ const header=lines.findIndex(s=>/^date description out in balance$/i.test(s))
+ if(header<0)return null
+ const fail=()=>{throw Error('Incomplete OUT/IN table or inconsistent period, amounts or totals. Export CSV.')}
+ const periods=lines.slice(0,header).join(' ').match(/\b\d\d? [a-z]{3} [-–] \d\d? [a-z]{3} \d{4}\b/gi)
+ if(periods?.length!==1)fail()
+ const [a,m,,b,n,y]=periods[0].split(' ')
+ if(m!==n)fail()
+ const start=normalize(a+' '+m+' '+y,false),end=normalize(b+' '+n+' '+y,false)
+ if(!start||!end||start>end)fail()
+ const cents=s=>{
+ if(!/^(?:\d+|\d{1,3}(?:,\d{2})*,\d{3}|\d{1,3}(?:,\d{3})+)\.\d\d$/.test(s))fail()
+ const v=Number(s.replace(/[,.]/g,''))
+ if(!Number.isSafeInteger(v))fail()
+ return v
+ }
+ const rows=[]
+ let debit=0,credit=0,total=false
+ for(const line of lines.slice(header+1)){
+ if(total){if(/^\d|^total activity/i.test(line))fail();continue}
+ if(/^total activity /i.test(line)){
+ const t=line.split(' ').slice(2).map(cents)
+ if(!rows.length||t.length!==3||t[0]!==debit||t[1]!==credit||t[2]!==rows.at(-1).bal)fail()
+ total=true;continue
+ }
+ const match=line.match(/^(\d\d? [a-z]{3}) (.+?) (\S+) (\S+) (\S+)$/i)
+ if(!match)fail()
+ const [,day,label,out,inc,balance]=match,d=normalize(day+' '+y,false)
+ if(!d||d<start||d>end||d<rows.at(-1)?.d||(out==='-')===(inc==='-'))fail()
+ const v=out==='-'?cents(inc):-cents(out),bal=cents(balance)
+ if(!v||rows.length&&rows.at(-1).bal+v!==bal)fail()
+ if(v<0)debit-=v;else credit+=v
+ rows.push({sourceRow:{page:1,line:lines.indexOf(line)+1,raw:line},d,n:label,v,bal})
+ }
+ if(!total)fail()
+ const prefix=lines.slice(0,header).join(' ')
+ const opening=prefix.match(/opening balance (?:INR )?([\d,.]+)/i)
+ if(opening&&cents(opening[1])!==rows[0].bal-rows[0].v)fail()
+ return {rows,period:[start,end],skipped:0,empty:0}
+}

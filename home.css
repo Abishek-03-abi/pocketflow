@@ -1,0 +1,68 @@
+.tools,.shortcuts,.homeGrid,.homeStats{display:flex;gap:12px}
+.tools button{font-size:15px}
+#welcome{margin:0 0 28px}
+#welcome>.row{margin:12px 0 18px}
+#hello{background:none;border:0;padding:0;font-size:clamp(21px,3vw,30px);letter-spacing:-.8px;font-weight:720;text-align:left;overflow-wrap:anywhere}
+#bell{font-size:20px;border-radius:50%;padding:10px}
+.homeGrid{display:grid;grid-template-columns:1.45fr 1fr;margin-bottom:18px}
+.homeGrid:last-child{grid-template-columns:1fr 1fr}
+.homeGrid section{box-shadow:0 5px 20px #23155906;overflow-wrap:anywhere}
+#wallet{background:radial-gradient(ellipse at 98% -30%,#9976ff 0,transparent 58%),linear-gradient(120deg,#191738,#412790);color:white;border:none;padding:26px}
+#wallet small,#wallet summary,#wallet p{color:#e4dcff}
+#wallet>strong{font-size:clamp(30px,4vw,44px);margin:6px 0;letter-spacing:-1px}
+#wallet>b,.incoming{color:#91f8d6}
+#wallet summary{font-size:13px;padding:10px 0;min-height:0;font-weight:400}
+#wallet button{color:#322867}
+.homeStats{border-top:1px solid #ffffff40;margin:9px 0;padding-top:14px;justify-content:space-between}
+.homeStats div{min-width:0}
+.homeStats b{display:block;font-size:clamp(13px,1.5vw,18px)}
+#vitals{text-align:center}
+.scoreRing{width:142px;aspect-ratio:1;display:grid;place-items:center;background:conic-gradient(#6041e9 0%,#14b698 var(--fill),#eeedf7 var(--fill));border-radius:50%;margin:14px auto}
+.scoreRing b{background:white;border-radius:50%;width:84%;height:84%;display:grid;place-items:center;font-size:22px}
+#vitals summary{padding:8px}
+#welcome h2{margin:0 0 12px}
+.shortcuts{margin:0 0 18px}
+.shortcuts button{flex:1;font-weight:650;color:#4932a7;padding:15px 4px;box-shadow:0 4px 12px #3b337607}
+#nudges button,.homeTx{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;text-align:left;margin:6px 0;overflow-wrap:anywhere}
+#nudges button{background:#f6f3ff;border:none;line-height:1.55}
+#nudges button:nth-child(even){background:#eaf9f5}
+.homeTx{border:none;border-bottom:1px solid #eee;border-radius:0;padding:10px 0}
+.homeTx small{display:block}
+.homeTx b{white-space:nowrap}
+.homeTx .incoming{color:#00775d}
+#allTx{font-size:13px;flex:none}
+#answers{overflow-wrap:anywhere;max-height:66vh;overflow:auto;padding:6px}
+#answers input{width:100%;font-size:16px}
+#answers .pills{display:flex;flex-wrap:wrap;gap:5px;margin:12px 0}
+#answers .pills button{font-size:13px}
+#planPage #goals input{width:100%;margin:6px 0}
+#planPage .pills{display:flex;gap:6px;flex-wrap:wrap}
+#planPage #goals .rail{height:8px;background:#e0ddf7;border-radius:5px;overflow:hidden}
+#planPage #goals .up{height:100%;background:#14977c}
+#planPage #goals .pool{background:#342666;color:white;padding:18px;border-radius:18px;margin-bottom:12px}
+#planPage #goals .pool small{display:block;color:#f3ecff}
+#planPage #goals .pool strong{font-size:24px}
+#planPage #goals label{display:block;margin:10px 0}
+#planPage #goals .pool input{color:#241840}
+#planPage #goals .goalCard input{min-width:0}
+#activity,#decision,#people{scroll-margin-top:100px}
+#dashboard .tabs{position:fixed;top:auto;bottom:10px;left:50%;transform:translateX(-50%);width:min(760px,96%);margin:0;padding:6px 4px calc(6px + env(safe-area-inset-bottom));box-shadow:0 -6px 28px #31245212;z-index:8}
+body{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
+#dashboard:has(#overview:not([hidden])) #title{display:none}
+@media(max-width:760px){
+.homeGrid,.homeGrid:last-child{grid-template-columns:1fr}
+.tools{gap:4px}.tools button{padding:9px;font-size:13px}
+#dashboard .tabs{bottom:0;width:100%;border-radius:18px 18px 0 0}
+#dashboard .tabs button{flex-direction:column;gap:4px;font-size:12px;padding:8px 0}
+#vitals{display:grid;grid-template-columns:88px 1fr;align-items:center;text-align:left;gap:0 12px}
+#vitals .scoreRing{grid-area:1/1/3/2;width:88px;margin:0}
+#vitals .scoreRing b{font-size:14px}
+#vitals h2{margin:0;font-size:16px}
+#vitals summary{padding:2px 0}
+#wallet{padding:18px}
+.shortcuts{gap:5px}.shortcuts button{font-size:13px}
+#hello{max-width:80%}
+}
+#start #firstName{display:block;margin:8px auto 0;width:min(100%,300px);font-size:16px;background:#fff;color:#211e36;-webkit-text-fill-color:#211e36;caret-color:#5132c0}
+#start #firstName::placeholder{color:#635f76;-webkit-text-fill-color:#635f76;opacity:1}
+#namePreview{color:#a5f3db;font-weight:600;margin:0 auto 14px;overflow-wrap:anywhere}

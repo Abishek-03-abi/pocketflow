@@ -1,0 +1,87 @@
+#dashboard .tabs{grid-template-columns:repeat(6,minmax(0,1fr));width:min(880px,100%)}
+#dashboard .tabs button{min-width:0}
+#saving{padding:clamp(12px,2.2vw,32px);margin:18px auto 36px;background:#fff;max-width:1210px;overflow-wrap:anywhere}
+#saving h2{font-size:clamp(23px,3vw,32px);margin:3px 0;letter-spacing:-.7px}
+#saving small{color:#6244bf;font-weight:700;letter-spacing:1.5px;font-size:12px}
+#saving p,#svChange{font-size:15px;line-height:1.5;color:#514d69}
+.svHead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px}
+.svLayout{display:grid;grid-template-columns: minmax(255px,1fr) minmax(0,2.4fr);gap:24px;margin:22px 0}
+.svSide,.svCalendar{min-width:0}
+.svHero,.svPace,#svForm{border-radius:20px;padding:20px}
+.svHero{background:radial-gradient(ellipse at top right,#6243cf,transparent 78%),#211947;color:white;font-variant-numeric:tabular-nums}
+#saving .svHero small{color:#e9e5ff;letter-spacing:.4px;font-size:14px}
+#svSaved{display:block;font-size:clamp(26px,2.4vw,36px);letter-spacing:-1px;margin:6px 0}
+.svRail{border-radius:20px;height:10px;background:#ffffff35;margin:12px 0;overflow:hidden}
+#svFill{height:100%;background:#66edc7;transition:width .2s}
+.svHero hr{border:0;border-top:1px solid #ffffff38;margin:16px 0}
+.svHero b{float:right}
+.svHero>div{line-height:1.9}
+.svPace,#svForm{background:#f2efff;margin:14px 0;color:#392489}
+.svPace p{margin:7px 0}
+#svForm{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+#svForm>div{grid-column:1/-1}
+#svForm input,#svForm select{width:100%;display:block;margin-top:4px;min-width:0}
+#svGrid,.svWeek{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px}
+.svWeek{color:#635d7b;text-align:center;font-size:14px;margin-bottom:10px}
+#svGrid button{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:76px;padding:5px 0;background:#f7f7fd;color:#2a2445;border:1px solid #e6e5f0;border-radius:13px;font-size:14px;line-height:1.2}
+#svGrid button:hover{border-color:#6043cf}
+#svGrid button[aria-current]{box-shadow:inset 0 0 0 2px #6942ed;color:#5026cf}
+#svGrid button[aria-pressed=true]{color:#07604f;background:#dcf9ee;border-color:#8adbc1}
+#svGrid button[aria-pressed=true] span{text-decoration:line-through}
+#svGrid button span{font-variant-numeric:tabular-nums;font-size:clamp(11px,1.15vw,15px);font-weight:600}
+#svPrev,#svNext{font-size:22px;padding:4px 12px}
+#svMonth{font-weight:700}
+#saving button:disabled{opacity:.4}
+#start #openSavings{margin:8px;background:white;color:#4327ac}
+@media(max-width:900px){.svLayout{grid-template-columns:1fr;gap:12px}.svSide{display:grid;grid-template-columns:1fr 1fr;gap:10px}.svPace{margin:0}#svChange{grid-column:1/-1}#dashboard .tabs button{padding-inline:0;font-size:13px}}
+@media(max-width:720px){#dashboard .tabs{width:100%;gap:0}#dashboard .tabs button{font-size:clamp(10px,2.95vw,13px);flex-direction:column;padding:7px 0;gap:3px}#svForm{grid-template-columns:1fr 1fr;padding:10px}.svSide{display:block}.svPace{margin:10px 0;padding:12px}.svHero{padding:14px}#saving{margin:10px -6px;padding:10px}#svGrid,.svWeek{gap:3px}#svGrid button{min-height:60px;border-radius:8px;font-size:13px}#svGrid button span{font-size:clamp(9px,2.6vw,13px)}#svMonth,#svPrev,#svNext,#svToday{padding-inline:7px;font-size:14px}.svWeek{font-size:12px}}
+
+.privacyTools{display:flex;align-items:center;justify-content:flex-end;gap:18px;margin:-12px 0 12px;font-size:14px}
+.privacyTools button{font-size:14px;padding:7px 12px;color:#932941}
+.trust{background:#edf9f6;padding:14px;border-radius:12px;color:#144d45}
+#start{max-width:none;background:white;color:#201c42;margin:12px 0;padding:0;overflow:hidden}
+.intro,.info{display:grid;grid-template-columns:1.25fr 1fr;gap:28px;padding:clamp(16px,3vw,42px);align-items:center}
+.intro{background:linear-gradient(120deg,#201942,#5536b8);color:white}
+#start .intro h1{margin:14px 0;letter-spacing:-1.7px}
+#start .intro p{margin:14px 0}
+#start #openSavings{background:#91f4d8;color:#142a38;margin:0;font-weight:bold;padding:14px 18px}
+#start .sample{background:white;color:#211d42;padding:22px;border-radius:22px;box-shadow:0 12px 32px #15094c42}
+#start .sample p,#start .info p{color:#494566;max-width:none;margin:10px 0}
+#start .info a,#start .sample small{color:#5436b0}
+.sample .svRail{background:#edeafa;height:9px;margin:12px 0}
+.sample p b{float:right}
+.mini{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:18px 0}
+.mini div{text-align:center;border-radius:7px;background:#f1effa;padding:8px 0;font-size:12px}
+.mini .paid{background:#c9f8e9;color:#115a4c}
+#start .personal{text-align:left;font-size:14px}
+#start #firstName{margin:4px 0}
+#goalSwitch{margin:10px 0}
+#svPick{min-width:0;max-width:100%;flex:1}
+#saving,.svLayout>*,.svHead>*,.intro>*,.info>*,#svForm>*{min-width:0}
+#saving{margin:10px auto 105px;width:100%}
+#svGrid button:disabled{background:#fafafa;color:#737083;opacity:1;cursor:default;border-style:dashed}
+#dashboard .tabs{max-width:100%;margin-inline:auto}
+.shortcuts button{flex:1}
+@media(max-width:760px){
+.intro,.info{grid-template-columns:minmax(0,1fr);gap:16px}
+#start .sample{padding:13px}
+.mini div{font-size:10px}
+#saving .svLayout{grid-template-columns:minmax(0,1fr)}
+#saving .svSide{display:contents}
+.svHero{grid-row:1}.svCalendar{grid-row:2}.svPace{grid-row:4}
+#saving .svHead{gap:5px}
+#saving .svHead button{padding:8px;font-size:14px}
+#svMonth{max-width:41vw}
+#svGrid button{width:100%;min-height:54px}
+#svForm input,#svForm select{min-width:0;max-width:100%}
+#svForm{grid-template-columns:minmax(0,1fr)}
+#dashboard .tabs button{min-width:0}
+}
+#start{padding:0!important}
+#start .sample .svRail{display:block}
+#start .info p{line-height:1.55}
+#start .info h2{margin-top:0}
+#saving #svGrid button{min-width:0;max-width:100%}
+#svGrid button span{overflow-wrap:anywhere}
+#saving .svCalendar{min-width:0;max-width:100%}
+@media(max-width:480px){#saving .svCalendar{padding:8px 2px}#saving #svGrid button{padding-inline:0}#saving #svGrid button span{font-size:10px}#svGrid,.svWeek{gap:2px}.privacyTools{flex-wrap:wrap;gap:10px}}

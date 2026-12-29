@@ -1,0 +1,591 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="/app.webmanifest" crossorigin="use-credentials">
+<link rel="apple-touch-icon" sizes="180x180" href="/pocketflow-180.png">
+<link rel="icon" href="/pocketflow-192.png">
+<meta name="theme-color" content="#f6f6fa">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Pocketflow">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="format-detection" content="telephone=no">
+<title>Pocketflow • Spending</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1080px;padding:24px;background:#f6f6fa;color:#211e36;font:15px system-ui}header,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:10px}header{margin-bottom:36px;font-size:22px;letter-spacing:-1px}strong{display:flex;align-items:center;gap:9px}i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:8px}button,input,select{font:inherit;color:inherit;border:1px solid #e7e6ee;background:white;border-radius:12px;padding:11px;max-width:100%;min-width:0}button,select{cursor:pointer}button:hover{background:#eeeaff}.main{background:#623fe4;color:white;font-weight:600;border:0;padding:13px 18px}.main:hover{background:#5035bc}small,p{color:#726f86;font-size:13px;line-height:1.6}h1{letter-spacing:-1.5px;margin:5px 0 20px}h2{font-size:18px;margin:0 0 20px;letter-spacing:-.5px}section,dialog{background:white;border:1px solid #ebeaf1;border-radius:23px;padding:24px;min-width:0}dialog{width:440px;max-width:94%;color:inherit}dialog::backdrop{background:#15113085}.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:18px}.hero{background:#241c48;color:white;position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;gap:20px}.hero svg{width:100%;height:125px}.hero small{color:#cec6ee}h3{font-size:clamp(27px,5vw,46px);margin:4px 0;letter-spacing:-1.6px;overflow-wrap:anywhere}.hero b{font-size:19px;display:block}.cat{width:100%;border:0;display:flex;align-items:center;justify-content:space-between;padding:10px 0;font-size:14px}.cat small{display:inline-block;width:54px;text-align:right}.strip{height:17px;border-radius:8px;display:flex;overflow:hidden;gap:3px;margin-bottom:12px}.tx{border-top:1px solid #efedf5;padding:15px 0;display:grid;align-items:center;grid-template-columns:1fr 160px 24%;gap:10px}.tx b{text-align:right;overflow-wrap:anywhere}.tx div{overflow-wrap:anywhere}.tx select{font-size:13px}.filters{display:flex;gap:8px;margin-bottom:16px}nav{flex-wrap:wrap;margin-bottom:15px}#status{color:#6846d8;font-weight:600}footer{text-align:center;padding:20px} @media(max-width:730px){body{padding:14px}.grid{grid-template-columns:1fr}section{padding:18px}.tx{grid-template-columns:1fr auto}.tx select{grid-row:2;width:155px}.tx b{grid-column:2;grid-row:1}header{font-size:19px;margin-bottom:24px}.main{padding:12px;font-size:14px}h1{font-size:26px;margin-bottom:6px}.hero svg{height:90px}}
+#people{margin-bottom:18px;overflow-wrap:anywhere;scroll-margin:12px}#people h2{margin-bottom:8px}.payline{width:100%;text-align:left;padding:13px 0;border-radius:0;border:0;border-top:1px solid #eee}.payline b,.ref b{flex-shrink:0}button.payline{background:linear-gradient(90deg,#8c72ef var(--share),#f4f1ff 0) bottom/100% 3px no-repeat}button.payline:hover{background-color:#f7f5ff}button.payline b:after{content:"  ›";color:#6741e6}.payline small{display:block;margin-top:4px}.back{margin-bottom:14px;color:#623fe4}summary.payline{background:#f5f3ff;padding:13px;cursor:pointer;border-radius:10px}summary span:before{content:"▸  "}details[open] summary span:before{content:"▾  "}.ref{padding:6px 0 16px;color:#625c79;font-size:13px;cursor:pointer}.ref span{flex:1}.ref input{width:18px;height:18px;accent-color:#623fe4}details{margin-top:10px}.hero b{overflow-wrap:anywhere}.hero .row>div{min-width:0}button:disabled{opacity:.6}
+.tabs{justify-content:flex-start}.tabs button{min-width:120px}#audit,#analytics,#timeline{overflow-wrap:anywhere}.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:16px 0}.kpis div{padding:18px;background:#251c47;color:white;border-radius:16px}.kpis b{display:block;font-size:clamp(16px,2vw,24px);margin-top:5px}.kpis small{color:#d1c8fe}.bar{width:100%;border:none;padding:10px 5px;display:block;text-align:left;font-size:14px}.bar[aria-pressed=true]{background:#f0ecff;box-shadow:inset 3px 0 #6948da}.bar span{min-width:0}.bar b{flex-shrink:0}.track{height:8px;background:#efedf6;border-radius:6px;margin-top:6px;overflow:hidden}.track div{height:100%;border-radius:6px}.bars{max-height:330px;overflow:auto}.monthrow{display:grid;grid-template-columns:repeat(2,1fr);width:100%;text-align:left;margin-top:8px;gap:8px}.monthrow b{display:block}.monthrow b:first-child{color:#623fe4}#period{max-width:65vw}#summary b{overflow-wrap:anywhere}#summary .row>div{min-width:0}@media(min-width:700px){.monthrow{grid-template-columns:repeat(4,1fr)}}@media(max-width:730px){.kpis{grid-template-columns:1fr 1fr}.kpis div{padding:12px}.tabs button{min-width:0;flex:1}} #sources{margin-bottom:16px}#sources label,#review label,#matches label{display:flex;align-items:center;gap:10px;overflow-wrap:anywhere;padding:10px 0;border-top:1px solid #eee}input[type=checkbox]{width:19px;height:19px;flex:none;accent-color:#623fe4}#sources button{font-size:13px}summary{cursor:pointer;color:#5938cc;font-weight:600}#matches,#files{max-height:300px;overflow:auto}#matches button{position:sticky;top:0}#review input[type=number]{width:105px;flex-shrink:0}#review span,#files span{flex:1}#review details{overflow-wrap:anywhere}dialog{width:580px}#planner label{display:block;margin:12px 0}#planner input{display:block;width:100%;margin-top:5px}#planner a,footer a{color:#5938cc}#planner section{margin-bottom:14px;overflow-wrap:anywhere}#planner h3{font-size:29px}.tabs{flex-wrap:nowrap}.tabs button{min-width:0;padding:12px 9px}@media(max-width:480px){.tabs{gap:3px}.tabs button{font-size:13px;padding:12px 2px}#sources{padding:14px}} [hidden]{display:none!important}#lookup{display:flex;flex-wrap:wrap;gap:8px}#lookup input{flex:1;margin:0}#matches small,#review small{display:block}#matches label span{min-width:0}#links input[type=search]{width:100%;margin-bottom:8px}#basis,#calc h3{padding:16px;border-radius:16px;background:#ede9ff;color:#45249d;margin:14px 0}#basis h3{margin:6px 0}#basis small{color:#524083}.scenario{margin:15px 0}.scenario .payline{padding-bottom:4px}.scenario b.profit,.scenario b.loss{display:block;font-size:14px;margin:6px 0}.profit,.bench span{color:#087664}.split{height:8px;border-radius:6px}.tip{display:block;width:100%;text-align:left;background:#e7f9f4;border-color:transparent;padding:14px;margin-top:8px}.tip:nth-child(odd){background:#fff1db}.tip.active{border:2px solid #6544ea}.tip small{display:block;color:#474559;margin:5px 0}.tip span{color:#5335b8;font-weight:600}.bench{display:grid;grid-template-columns:2fr repeat(3,1fr);gap:4px;padding:12px 0;border-top:1px solid #edeaf4;text-align:right;font-weight:600;font-size:clamp(12px,2.8vw,16px)}.bench span:first-child{text-align:left;color:#2a2051}.bench:first-child span{color:#746990}.bench .loss,.loss{color:#b03443}#market{border-top:4px solid #7456e8}#save{border-top:4px solid #22af93}#cut{accent-color:#6841d4}#mix{border-top:4px solid #6746ea}.bucket{display:grid;grid-template-columns:1fr 68px minmax(90px,auto);align-items:center;gap:8px;padding:10px 0;border-top:1px solid #eee}.bucket b{text-align:right}.bucket small{display:block}.bucket input{padding:8px}.ribbon{display:flex;height:16px;background:#eee;border-radius:10px;overflow:hidden;margin:14px 0}.note{background:#edeaff;color:#392473;padding:14px;border-radius:12px;margin:12px 0}.warn{background:#ffe2d9;color:#891e13}.watch{display:grid;grid-template-columns:1fr 1fr;gap:22px}.watch>div{min-width:0}.watch .row{padding:9px 0;border-bottom:1px solid #eee;font-size:14px}.watch b{white-space:nowrap}@media(max-width:620px){.watch{grid-template-columns:1fr}.bucket small{grid-column:1/-1}.bucket{font-size:13px}} body{padding-top:calc(16px + env(safe-area-inset-top));padding-bottom:calc(20px + env(safe-area-inset-bottom));padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right))}#iosHelp{display:none}button,select,summary{touch-action:manipulation}@media(max-width:740px){input,select,.tx select{font-size:16px}button,select,summary{min-height:44px}dialog{max-height:85dvh;overflow:auto;overscroll-behavior:contain}#review{max-height:28dvh!important}#patternBox{background:white;border-radius:14px;padding:14px}#patternBox label{display:block}#review label{flex-wrap:wrap}#review span{min-width:110px}#start{padding:36px 18px!important}header{flex-wrap:wrap}#iosHelp{display:block;margin:20px auto 0;max-width:370px}#iosHelp summary{font-size:14px;padding:12px}#iosHelp p{margin:0}#review input{min-width:0}.tabs{position:sticky;top:env(safe-area-inset-top);background:#f6f6fa;padding:6px 0;z-index:3}section{scroll-margin-top:72px!important}body{overscroll-behavior-y:contain}}@media(display-mode:standalone){#iosHelp{display:none}}#finder{margin:20px 0;padding:22px 0;border-block:1px solid #e6e5ef;color:#212039;font-size:15px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#finder .ftop,#finder .month{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#finder .ftop strong{font-size:21px;letter-spacing:-.6px}
+#finder small{display:block;color:#66667e;font-size:13px;line-height:1.55;font-weight:400}
+#finder .field{position:relative;margin:16px 0 10px}
+#finder svg{position:absolute;left:15px;top:15px;color:#716b91}
+#personQuery{display:block;width:100%;height:50px;background:#f8f8fc;padding-left:44px;font-size:16px;border-radius:13px}
+#personQuery:focus{outline:2px solid #7656e7;background:white}
+#finder button{font-size:14px;color:#5634c5;font-weight:600;border:0;padding:9px;background:transparent;white-space:normal;text-align:left}
+#finder .chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+#finder .chips button{background:#eee9ff;border-radius:20px;padding:8px 14px}
+#finder .options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:6px;max-height:210px;overflow:auto;margin:8px 0 16px}
+#finder .options button,#finder summary{display:grid;align-items:center;grid-template-columns:34px minmax(0,1fr) auto;gap:10px;border:1px solid #e7e6ef;border-radius:12px;color:#292642}
+#finder .options button:hover,#finder button[aria-pressed=true]{background:#f5f2ff;border-color:#876eee}
+#finder i{display:grid;place-items:center;border-radius:50%;background:#eeeaff;color:#5938cc;height:34px;font:600 14px system-ui}
+#finder .stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:10px 0 18px}
+#finder .stats div{padding:14px;background:#f3f0ff;color:#5133bb;border-radius:14px}
+#finder .stats b{font-size:clamp(16px,2vw,23px)}
+#finder .in,#finder .stats div+div{color:#00745f}
+#finder i.in,#finder .stats div+div{background:#e4f8f1}
+#finder .month{padding:10px 12px;background:#f6f6fa;border-radius:8px;font-size:14px}
+#finder details{margin:0;border:0;border-bottom:1px solid #efedf6;padding:0}
+#finder summary{border:0;padding:12px 4px;font-size:14px;list-style:none;cursor:pointer}
+#finder summary::-webkit-details-marker{display:none}
+#finder summary span:before{content:none}
+#finder details>div{padding:6px 12px 16px;font-size:14px}
+#finder .ledger{max-height:520px;overflow:auto}
+@media(max-width:550px){#finder .stats div{padding:10px}#finder summary{gap:6px;font-size:13px}#finder small{font-size:12px}}
+#directory .roster{display:flex;gap:10px;overflow:auto;padding:8px 0}
+#directory .roster button{display:grid;grid-template-columns:40px 1fr;align-items:center;gap:10px;flex:0 0 225px;border:1px solid #e3e1f2;border-radius:17px;padding:14px;color:#262042}
+#directory .roster button.active{background:#322463;color:white}
+#directory .active small{color:#e1dcff}
+#directory .roster i{height:40px;background:#d9f6ed;color:#075d55}
+#directory .roster button:nth-child(3n+2) i{background:#ffead5;color:#8b4311}
+#finder .editor{padding:16px;background:linear-gradient(110deg,#f2efff,#f3f8ff);border-radius:18px;margin:12px 0}
+#finder .editrow{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:10px 0}
+#finder .editrow input,#finder .editrow select{flex:1 1 155px;min-width:0;width:100%;background:white}
+#finder button.commit{background:#5b3ee1;color:white;padding:12px 18px;border-radius:12px}
+#finder button.remove{color:#a52b46}
+#finder .editor small{color:#4c4968}
+#finder .editor strong{font-size:17px}
+#directory select{max-width:100%;font-size:14px;padding:8px}
+header{margin-bottom:22px}body{background:linear-gradient(#eeedfa,#f7f8fc 450px);min-height:100vh;color:#1c213d;font-variant-numeric:tabular-nums}
+#start,.hero{background:radial-gradient(ellipse at 90% 0%,#563db6,transparent 65%),#201b47;color:white;box-shadow:0 14px 38px #30226917}
+#start{margin:7vh auto 24px;max-width:800px;border-radius:32px}#start h1{font-size:clamp(30px,5vw,48px);line-height:1.06;margin:24px auto 16px;max-width:520px}
+#start p,#start small,#start summary,#start a{color:#e5e2ff}#start p{max-width:460px;margin:18px auto;font-size:15px}
+#start button{color:#282043;background:white}#start #unlock{background:#a5f3db;font-weight:700}#start #forget{background:none;color:white;border:0;text-decoration:underline;font-size:13px}
+#stamp{display:block;margin-top:8px}#start #iosHelp{background:transparent}
+#dashboard .tabs{position:sticky;top:8px;z-index:4;display:grid;grid-template-columns:repeat(5,1fr);padding:5px;gap:4px;border:1px solid #e7e6f2;background:#fff;border-radius:18px;box-shadow:0 6px 18px #2420510a;margin:12px 0 20px}
+#dashboard .tabs button{display:flex;align-items:center;justify-content:center;gap:7px;min-width:0;font-weight:600;border:none;min-height:44px}
+.tabs svg{width:19px;height:19px;flex:none}
+#finder{border:none;margin:0;padding:0}#finder i,#directory .roster i{width:auto;margin:0}
+#pace,#check{margin:16px 0}#pace{border-left:5px solid #7150ea}#track{width:100%;accent-color:#694ae3;height:12px;margin-top:12px}
+#check summary{padding:14px;color:#504298}#pace button{flex:none}#sources #saveLocal{margin-top:16px}
+#locker input,#goalBox input{width:100%;margin-bottom:12px}#locker p{overflow-wrap:anywhere}
+:focus-visible{outline:3px solid #927cf6;outline-offset:2px}button{transition:background .16s}button:active{transform:scale(.98)}
+@media(max-width:680px){body{padding:14px 12px calc(95px + env(safe-area-inset-bottom))}#dashboard .tabs{position:fixed;top:auto;bottom:0;left:0;right:0;margin:0;border-radius:20px 20px 0 0;padding:6px 4px calc(6px + env(safe-area-inset-bottom));gap:1px;box-shadow:0 -5px 24px #24205110}#dashboard .tabs button{flex-direction:column;padding:8px 0;font-size:11px;gap:4px}#dashboard>nav:first-child{flex-wrap:wrap;margin-bottom:14px}#title{font-size:25px;margin-bottom:2px}#pace .row{flex-wrap:wrap}#pace button{width:100%}input,select{font-size:16px}section{padding:16px}#summary h3{font-size:clamp(24px,8vw,36px);overflow-wrap:anywhere}#start{margin-top:24px}}
+@media(max-width:740px){dialog input[type=file],dialog input[type=password]{display:block;width:100%;margin:10px 0}#go{display:block;width:100%;margin-top:14px;position:sticky;bottom:0}#review{clear:both}#review p,#review details{margin:10px 0;position:static}}@media(max-width:740px){
+body{padding:12px 12px calc(84px + env(safe-area-inset-bottom));font-size:15px}
+header{margin:0 0 8px;align-items:center}header strong{font-size:20px}
+.privacyTools{display:flex;justify-content:space-between;align-items:center;margin:0 0 10px;font-size:13px}
+.privacyTools button{padding:6px 10px;min-height:36px;font-size:13px}
+.saveBar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px}
+.saveBar:empty{display:none}
+section{padding:16px;border-radius:18px;margin:0 0 12px}
+#start{padding:20px 16px!important;margin-top:0}
+#start h1{font-size:30px;line-height:1.15;margin:6px 0 10px;letter-spacing:-.8px}
+#start p{margin:8px 0}
+.intro,.info{display:grid;gap:14px}
+#openSavings,#samplePF{display:block;width:100%;margin:8px 0 0;padding:13px}
+.sample{padding:14px;border-radius:16px}
+.mini{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:10px 0}
+.grid{gap:12px;margin-bottom:12px}
+.kpis{gap:8px;margin:12px 0}.kpis div{padding:12px;border-radius:14px}
+.tx{padding:12px 0;gap:6px 10px}
+h2{margin:0 0 12px}h3{margin:0 0 8px}
+dialog{width:calc(100vw - 24px);max-width:calc(100vw - 24px);padding:18px;border-radius:20px}
+#dashboard .tabs button{font-size:11px;padding:8px 2px}
+button,input,select{border-radius:12px}
+label input{display:block;width:100%;margin-top:6px}
+}@media(max-width:740px){.tools{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}.tools button{padding:10px 12px}#erasePF{color:#b03443}dialog{overflow:auto}#review{max-height:none!important;overflow:visible}#go{position:static}footer{padding:18px 8px 28px;line-height:1.8}footer button{margin-top:10px}}h1,h2,h3,header,dialog b{letter-spacing:0!important;line-height:1.25}@media(max-width:740px){.saveBar:not(:has(button:not([hidden]))){display:none}#samplePF{margin-bottom:10px}#firstName{width:100%!important;display:block}}#samplePF{background:#7c5cff!important;color:#fff!important;border:0!important;font-weight:700;padding:15px;border-radius:14px;margin:0 0 12px!important}#openSavings{background:transparent!important;color:#fff!important;border:1.5px solid #ffffff66!important;font-weight:600;padding:15px;border-radius:14px;margin:0!important}@media(max-width:740px){body{padding-bottom:150px}.spot{margin:16px 0;clear:both}.watch{gap:16px}#dashboard .tabs{z-index:50}}@media(max-width:740px){
+header button{min-height:44px}.tools{gap:10px}#filesTab{background:#fff!important;color:#352579!important;border:1px solid #d9d4f5}
+#dashboard .tabs{height:auto;padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+#dashboard .tabs button{min-height:52px}
+body{padding-bottom:120px}
+footer a{display:inline-block;padding:12px 8px;min-height:44px}
+summary{min-height:44px;display:flex;align-items:center}
+#svGrid button span{text-decoration:none!important}
+dialog{padding-bottom:90px}
+}@media(max-width:740px){#openSavings{margin-bottom:12px!important}#samplePF,#openSavings,.start button{margin-bottom:12px}}</style><link rel="stylesheet" href="home.css?v=58"><link rel="stylesheet" href="wealth.css?v=58">
+<header><button id=homeLogo aria-label="Pocketflow home" style="border:0;background:none;padding:4px"><strong><svg width="34" height="34" viewBox="0 0 34 34"><rect width="34" height="34" rx="11" fill="#6544ea"/><path d="M8 20V14M14 25V9M20 22V12M26 18V16" stroke="white" stroke-width="3.5" stroke-linecap="round"/></svg>Pocketflow</strong></button><div class=tools><button id=filesTab hidden>Files</button><button class=main onclick="openImport()">＋ Import</button></div></header>
+<div id=exceptions role=alert></div>
+<div class=saveBar><strong id=saveState role=status></strong>
+<button id=backupNow hidden>Save / export</button><button id=savedDownload hidden>Export saved version</button><input id=restoreFile type=file accept=".pflow" hidden>
+<button id=undoCat hidden>Undo last category edit</button></div>
+<section id=start><div class=intro><div><small>POCKETFLOW / FREE PREVIEW</small><h1>See where it went.<br>Plan what’s next.</h1>
+<p>Review your spending or start a daily savings challenge without a bank statement.</p><button id=samplePF class=main>See sample dashboard →</button> <button id=openSavings>Savings calendar</button>
+<button id=landingImport class=main>＋ Import statement</button><p>PDF, CSV or Excel. Statements and PDF passwords are processed on this device.</p>
+<div class=personal><div id=returning hidden><button id=unlock>Open saved workspace</button><small id=stamp></small><button id=forget>Delete saved copy</button></div><label style="display:block;margin:12px auto">First name (optional) — only for your greeting<input id=firstName autocomplete=given-name maxlength=30 placeholder="Enter your first name"></label><div id=namePreview></div><details id=iosHelp><summary>Install Pocketflow on iPhone</summary><p>In Safari tap Share → Add to Home Screen. Enable Open as Web App if shown, then tap Add. Launch Pocketflow from its icon before importing files.</p></details></div></div>
+<div class=sample><small>EXAMPLE / SAVINGS</small><h2>New phone</h2><b>₹12,000 saved</b><div class=svRail><div style="width:60%;height:100%;background:#14a78e"></div></div>60% of ₹20,000
+<div class=mini><div class="paid">1<br>✓</div><div class="paid">2<br>✓</div><div class="paid">3<br>✓</div><div class="paid">4<br>✓</div><div class="">5<br>₹250</div><div class="">6<br>₹250</div><div class="">7<br>₹250</div><div class="">8<br>₹250</div><div class="">9<br>₹250</div><div class="">10<br>₹250</div><div class="">11<br>₹250</div><div class="">12<br>₹250</div><div class="">13<br>₹250</div><div class="">14<br>₹250</div></div>
+<small>EXAMPLE / SPENDING</small><p class=exRow><span>Dining</span><b>₹2,400</b></p><p class=exRow><span>Travel</span><b>₹850</b></p></div></div>
+<div class=info><div><h2>Statement formats</h2><p>Tested with real statements: Kotak and IDFC FIRST (balance-matched), Indian Bank, SBI, PhonePe and Paytm. Other banks/apps: use CSV/Excel export or column mapping, and check totals. Check totals before relying on them.</p><a href="example.csv" download>Download sample CSV</a> · <a href="flow.html">How imports work ↗</a></div>
+<div><h2>₹0 / month</h2><p>Imports, spending insights, people, planning and savings calendars are free during this preview. No card required.</p><a target="_blank" href="privacy.html" rel=noopener>Read the privacy notice ↗</a></div></div></section>
+<main id=dashboard hidden><nav><div><small id=status></small><h1 id=title>Spending overview</h1></div><div><select id=period aria-label="Period"></select> <select id=cur aria-label="Currency"></select><small class=curNote>Currency label only · no conversion</small></div></nav>
+<div id=coverage role=status></div><nav class=tabs aria-label="Workspace"><button id=home class=main>Home</button><button id=stats>Stats</button><button id=contactsTab>People</button><button id=planning>Plan</button><button id=planTab>Wealth</button><button id=savingTab>Save</button></nav>
+<section id=contactView hidden><div id="finder"><div class="ftop"><strong>Profiles</strong><button id="clearPeople">Clear all</button></div><small>All files · All months · Includes own transfers</small><div id="directory"></div><div class="field"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="M15 15L21 21"/></svg><input id="personQuery" type="search" placeholder="Search names, UPI IDs or keywords" aria-label="Search names, UPI IDs or keywords"></div><div id="identity"></div><div id="historyResults"></div></div></section><section id=sources hidden><nav><button id=filesBack>← Back</button><strong>Statements</strong><button id=allFiles>Select all</button></nav><div id=files></div><p id=selection></p><details id=links><summary>Link my accounts &amp; review transfers</summary><p>For your own transfers only, enter your names, UPI IDs or aliases, separated by commas. Review matches before excluding them from spending and income. Bank totals stay unchanged.</p><input type=search id=aliases placeholder="Names or UPI IDs"><button id=findOwn>Find transfers</button><div id=matches></div></details><button id=exportCopy hidden>Download last encrypted save</button> <button id=saveLocal class=main>Save on device</button><p>Save again after edits. Export a dated encrypted file after each save to retain multiple versions. Keep your password safe.</p></section><div id=planner hidden></div>
+<details id=patternBox class="proof"><summary>Cash-flow calendar, comparisons and alerts</summary><div id=patterns></div></details><div id=analytics hidden></div><div id=planPage hidden></div><div id=overview>
+<div id=welcome>
+<div class=row><button id=hello aria-label="Edit your greeting"></button><button id=bell aria-label="View alerts"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 16v-5a6 6 0 1 1 12 0v5l1.5 3h-15Z"/><path d="M10 21a2.2 2.2 0 0 0 4 0"/></svg></button></div>
+<div class=homeGrid><section id=wallet></section><section id=vitals></section></div>
+<h2>Quick actions</h2>
+<div class=shortcuts><button id=quickGoals>Goals</button><button id=quickAsk>Ask Pocket</button></div>
+<div class=homeGrid><section><h2>Smart insights</h2><div id=nudges></div></section><section><div class=row><h2>Recent transactions</h2><button id=allTx>View all</button></div><div id=latestRows></div></section></div>
+</div><h2>Spending breakdown</h2><div class=grid><section class=hero id=summary></section><section><h2>Spending by category</h2><small>Tap a category to see who you paid.</small><div id=cats></div></section></div>
+<details id=decision><summary><div><small>PURCHASE PLANNER</small><strong>Can I afford this?</strong></div><span>Try a purchase →</span></summary>
+<section><div class=decisionGrid><div><h2>What are you considering?</h2><div id=buyFields></div><button id=seeOutcome class=main>See purchase result ↓</button><p>Only price and cash are required. Blank optional amounts count as zero. Include your reserve in cash. Leave out credit limits. Use monthly savings after regular expenses and other goals. Enter a negative amount for a monthly shortfall.</p></div><div id=buyResult tabindex="-1" aria-live=polite></div></div>
+<div class=row><h2>Financial Time Machine</h2><button id=resetCuts>Reset cuts</button></div>
+<p id=averages></p><div id=trims></div><div id=cutOutcome aria-live=polite></div><div id=yearsOut></div>
+<small>Separate scenario only. Assume constant prices and month-end savings starting next month, with no interest. Use Files → Save on device to keep this plan.</small></section></details><section id=pace><div class=row><div><strong id=paceTitle>Monthly spending limit</strong><small id=paceText></small></div><button id=targetBtn>Set target</button></div><div id=limitBreakdown></div><progress id=track max=100 hidden></progress></section><details id=check><summary id=checkTitle>Statement totals</summary><section id=audit></section></details><section id=timeline style="margin-bottom:18px"></section><section id=people><nav><strong>Payments by recipient</strong><button onclick="selectScope('People')">People</button><select id=scope aria-label="Recipient breakdown"></select></nav><div id=breakdown></div></section>
+<section id=activity><div class=row><h2>Transactions</h2><small id=count></small></div><div class=filters><input type=search id=query placeholder="Search description"><select id=filter aria-label="Category"></select></div><div id=rows></div></section>
+</div></main><footer><nav class=footLinks><a href="privacy.html" target="_blank" rel="noopener">Privacy &amp; storage ↗</a><a href="flow.html" target="_blank" rel="noopener">How imports work ↗</a></nav><small>Spending excludes transfers. Statement totals include them. Currency changes the label only.<br>Refresh clears this session. Saved workspaces and people stay in this browser.</small><div class=footBtns><button id=restoreNow>Restore backup</button><button id=erasePF>Clear my data</button></div></footer>
+<dialog id=stockPicker aria-labelledby=pickTitle><form method=dialog><div class=row><strong id=pickTitle></strong><button>Cancel</button></div></form><p id=pickInfo></p><div id=pickList></div></dialog><dialog id=locker aria-labelledby=lockTitle><form method=dialog><div class=row><strong id=lockTitle></strong><button>Close</button></div></form><p id=lockCopy></p><input type=password id=secret placeholder="Workspace password" aria-label="Workspace password"><input type=password id=repeat placeholder="Repeat password" aria-label="Repeat password"><p role=status id=feedback></p><button class=main id=proceed>Continue</button></dialog>
+<dialog id=goalBox><form method=dialog><div class=row><strong>Monthly spending limit</strong><button>Close</button></div></form><p>Compare each month’s imported expenses with this limit. It does not set aside money or change purchase savings. Save in Files to keep your limit.</p><input id=limitInput type=number required min=0.01 step=0.01 placeholder="Amount" aria-label="Monthly spending limit"><button id=applyLimit class=main>Apply</button><button id=zeroLimit>Remove</button></dialog><dialog id=pocket><form method=dialog class=row><strong id=popupTitle></strong><button>Close</button></form><div id=answers></div></dialog><dialog id=box aria-label="Import and reconcile"><form method=dialog><div class=row><b>Import statements · v58</b><button class=closeX aria-label="Close import">×</button></div></form><ol class=steps><li>Select files</li><li>Review failures and overlaps</li><li>Compare totals</li><li>Add and explore</li></ol>
+<div class=importOpts><label>Date order<select id=order aria-label="Date order"><option>Day / month / year</option><option>Month / day / year</option></select></label><label>Statement currency<select id=batchUnit></select></label></div>
+<label class=checkRow><input id=unitCheck type=checkbox><span>All files use this currency. No exchange conversion.</span></label>
+<details class=formatHelp><summary>Format details</summary><p>Use a bank PDF with selectable text and decimal amounts. Scanned/image PDFs fall back to on-device OCR (engine downloads once; results are unverified, check every row). For hourly charts, include a Time column as text in HH:mm format. Two-digit years use 2000–2099. For CSV and Excel, use Date, Description and Amount (explicit − for spending and + for receipts, or a DR/CR column), or separate Debit and Credit columns. Use a dot for decimals. Choose several statements in one currency. Imports add to this tab. Use one password per batch. YYYY-MM-DD works with either date setting. Files are processed locally. Check the suggested categories and totals against your statement.</p></details>
+<input aria-label="Statement files" type=file id=file multiple accept=".xlsx,.pdf,application/pdf,.csv,text/csv"><div id=pwWrap hidden><p class=trust><b>PDF password only</b> · Used to open your document in this browser. Pocketflow does not upload the PDF or save its password. Never enter a bank login, PIN or OTP. <a target="_blank" rel=noopener href="privacy.html">How storage works</a></p><p><input type=password autocomplete=off id=pw aria-label="PDF password" placeholder="PDF password (if required)"></p></div><div id=review style="overflow-wrap:anywhere"></div><p id=msg role=alert></p><button class=main id=go>Review files</button></dialog>
+<script src="payees.js?v=58"></script><script>
+const $=id=>document.getElementById(id),rules={
+Housing:/\brent\b|mortgage|housing/i,Groceries:/jiomart|more supermarket|big basket|grocery|groceries|supermarket|zepto|instamart|dmart|reliance fresh|aldi|tesco|bigbasket|blinkit|walmart/i,Dining:/\b(?:dosa|idli|tiffins?|dhaba|meals|mess|biryani|chaayos|haldirams|chai)\b|dining|food|bakery|biryani|domino|mcdonald|kfc|burger|canteen|coffee|cafe|restaurant|swiggy|zomato|pizza|starbucks|eats|kitchen/i,Shopping:/ajio|meesho|decathlon|zudio|nykaa|amazon|flipkart|target|myntra|ikea/i,Transport:/fuel|petrol|taxi|transit/i,Bills:/airtel|jio recharge|vodafone|electric|utilities|water bill|internet|telecom|utility|broadband/i,Entertainment:/pvr|inox|bookmyshow|hotstar|spotify|netflix|cinema|disney/i,Health:/apollo meds|pharmeasy|1mg\b|medplus|pharmacy|hospital|clinic/i,Gaming:/steamgames|\bsteam\b|xbox|playstation|gamepass|gaming|games|arcade|bowling|valorant|battlegrounds/i,Education:/tuition|university|udemy|coursera|school fees/i,'Hotel & stays':/agoda|booking\.com|airbnb|\boyo\b|treebo|fabhotels|\bdistrict\b|hotel[\s._/-]*booking|room[\s._/-]*(?:booking|rent|charge)|lodging|resort|homestay/i,Travel:/cleartrip|yatra\.com|namma yatri|i?xigo|abhi?[\s.-]*b[ua]s|abibas|redbus|rapido|irctc|indigo|(?:^|[^a-z])uber|lyft|metro|\brail(?:way)?\b|taxi|transit|makemytrip|goibibo|\bola(?:cabs)?\b/i,People:{test:likelyPerson},Other:/^$/}
+const colors=['#7955f4','#45c9ac','#ffac66','#76a8ff','#ef80ac','#e3ce59','#a687cb','#439dba','#d45a80','#378986','#d68953','#488577','#aba9bb','#5b8c5a'],names=Object.keys(rules),opts=a=>a.map(x=>'<option>'+x+'</option>').join('')
+$('cur').innerHTML=opts('INR USD GBP EUR CAD AUD AED SGD NZD PHP ZAR MYR CHF SAR'.split(' '))
+$('filter').innerHTML=opts(['All categories',...names,'Credit','Transfer','Own account'])
+function hotelMeal(n){
+ return /hotel[\s._/-]*(?:h?alangar|alankar|saravana)/i.test(n)&&!/(?:i?xigo|makemytrip|goibibo|booking\.com|airbnb|agoda|room[\s._/-]*(?:booking|rent|charge)|lodging|hotel[\s._/-]*booking)/i.test(n)
+}
+function correctDining(t){
+ if(t.v>=0||t.manualCategory)return
+ if(hotelMeal(t.n)&&t.c==='Travel')t.c='Dining'
+ if(hotelMeal(t.n)&&t.before==='Travel')t.before='Dining'
+ if(rules['Hotel & stays'].test(t.n)&&['Other','Travel','People'].includes(t.c))t.c='Hotel & stays'
+ if(/\btiffins?\b/i.test(t.n)&&['People','Other'].includes(t.c))t.c='Dining'
+}
+function item(d,n,v){return {d,n,v,c:v>0?'Credit':hotelMeal(n)?'Dining':names.find(k=>rules[k].test(n))||'Other'}}
+let data=[]
+const money=v=>new Intl.NumberFormat($('cur').value==='INR'?'en-IN':'en',{style:'currency',currency:$('cur').value}).format((v||0)/100),sum=a=>a.reduce((s,x)=>s+x.v,0)
+const excluded=x=>['Transfer','Own account'].includes(x.c)
+$('scope').innerHTML=opts(['All spending','People','Other',...names.slice(0,-2),'Own account','Transfer'])
+$('scope').onchange=()=>selectScope($('scope').value)
+let view,months,facets={},metric='Amount',mode='Spending'
+const monthLabel=m=>new Date(m+'-01T12:00').toLocaleDateString('en-IN',{month:'short',year:'numeric'})
+function choose(k){
+ $('period').value=k;chosen=null;facets={};render()
+}
+$('period').onchange=()=>choose($('period').value)
+$('cur').onchange=render
+$('query').oninput=$('filter').onchange=list
+function tab(stats){
+ if(typeof normalTabs==="function")normalTabs()
+ $('planner').hidden=true;$('planTab').className=''
+ $('overview').hidden=stats;$('analytics').hidden=!stats
+ $('home').className=stats?'':'main';$('stats').className=stats?'main':''
+ $('title').textContent=stats?'Insights':'Home'
+ if(stats)analyze();else if(typeof drawHome==='function')drawHome()
+}
+$('home').onclick=()=>tab(false);$('stats').onclick=()=>tab(true)
+function init(){
+ chosen=null;$('scope').selectedIndex=0;data.sort((a,b)=>b.d.localeCompare(a.d))
+ months=[...new Set(data.map(x=>x.d.slice(0,7)))]
+ let options=[['all','All months'],['recent','Last 11 months'],...months.map(m=>[m,monthLabel(m)])]
+ $('period').innerHTML=options.map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')
+ $('query').value='';$('filter').selectedIndex=0;mode='Spending';metric='Amount';choose('all')
+}
+function render(){
+ showHistory()
+ if(!data.length)return
+ $('dashboard').hidden=false;$('start').hidden=true
+ let k=$('period').value,latest=new Date(months[0]+'-01T00:00:00Z')
+ latest.setUTCMonth(latest.getUTCMonth()-10)
+ let cutoff=latest.toISOString().slice(0,7)
+ view=data.filter(t=>k==='all'||(k==='recent'?t.d.slice(0,7)>=cutoff:t.d.startsWith(k)))
+ let start=view.at(-1).d,end=view[0].d
+ let title=k==='all'?'All months':k==='recent'?'Last 11 months through '+monthLabel(months[0]):monthLabel(k)
+ if($('patternBox').open)reviewPatterns()
+ coverage();$('status').textContent=view.length+' rows in view · '+title
+ if(typeof refreshPurchase==='function')refreshPurchase();if(typeof refreshPace==='function')refreshPace();let panel=$('audit');panel.replaceChildren()
+ add(panel,'strong',title+' · '+(verified?'Statement balances matched':'Totals unchecked'))
+ add(panel,'p',sourceName+' · Transactions from '+start+' to '+end)
+ let dr=-sum(view.filter(t=>t.v<0)),cr=sum(view.filter(t=>t.v>0))
+ let opening=verified?verified[0]+sum(data.filter(t=>t.d<start)):null
+ if(verified)amountRow(panel,'div','Opening balance',opening)
+ amountRow(panel,'div','Total debits',dr)
+ amountRow(panel,'div','Total credits',cr)
+ if(verified)amountRow(panel,'div','Closing balance',opening+cr-dr)
+ let moved=-sum(view.filter(t=>t.v<0&&excluded(t)))
+ if(moved)add(panel,'p',money(moved)+' of debits excluded from spending as transfers.')
+ let tl=$('timeline');tl.replaceChildren()
+ let head=add(tl,'nav','');add(head,'strong','Monthly breakdown')
+ if(k!=='all')add(head,'button','All months').onclick=()=>choose('all')
+ add(tl,'small','Only imported months are shown. Select a month to update both tabs.')
+ for(let [m,items] of groupBy(view,t=>t.d.slice(0,7))){
+ let b=add(tl,'button','','monthrow')
+ add(b,'b',monthLabel(m));b.onclick=()=>{choose(m);$('dashboard').scrollIntoView()}
+ for(let [label,v] of [['Debits',-sum(items.filter(t=>t.v<0))],['Credits',sum(items.filter(t=>t.v>0))],['Spending',-sum(items.filter(t=>t.v<0&&!excluded(t)))]]){let cell=add(b,'span','');add(cell,'small',label);add(cell,'b',money(v))}
+ }
+ if(!$('analytics').hidden)analyze();if(!$('planner').hidden){plan();if(typeof studio!=='undefined')studio.refresh()}
+let a=view.filter(x=>!excluded(x)),out=a.filter(x=>x.v<0),s=-sum(out),inflow=sum(a)+s,by=names.map((k,i)=>[k,-sum(out.filter(x=>x.c==k)),colors[i]]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1])
+let days=[...new Set(view.map(x=>x.d))].reverse(),running=0,totals={}
+for(let x of out)totals[x.d]=(totals[x.d]||0)-x.v
+let path='M0 110'+days.map((d,i)=>' L'+(480*(i+1)/days.length)+' '+(110-100*(running+=totals[d]||0)/(s||1))).join('')
+$('summary').innerHTML='<div><small>Spending after transfers</small><h3>'+money(s)+'</h3><small>Cumulative spending · '+days[0]+' to '+days.at(-1)+'</small></div><svg viewBox="0 0 480 120" preserveAspectRatio="none"><defs><linearGradient id="g" x2="0" y2="1"><stop stop-color="#977aff" stop-opacity=".22"/><stop offset="1" stop-color="#977aff" stop-opacity="0"/></linearGradient></defs><path d="'+path+' V120 H0Z" fill="url(#g)"/><path d="'+path+'" fill="none" stroke="#7c5cff" stroke-width="3"/></svg><div class=row><div><small>Money in</small><b>'+money(inflow)+'</b></div><div><small>Net cash flow</small><b>'+money(sum(a))+'</b></div></div>'
+$('cats').innerHTML=s?'<div class=strip>'+by.map(([k,v,c])=>'<div style="background:'+c+';flex:'+v+'"></div>').join('')+'</div>'+by.map(([k,v,c])=>'<button class=cat><span><i style="background:'+c+'"></i>'+k+'</span><b>'+money(v)+'<small>'+(v*100/s).toFixed(1)+'%</small></b></button>').join('')+'<p>Average purchase · '+money(s/out.length)+'</p>':'No expenses in this period.'
+document.querySelectorAll('.cat').forEach((b,i)=>b.onclick=()=>{selectScope(by[i][0]);focusPeople()});showPeople();list();if(typeof drawHome==='function')drawHome()}
+function list(){
+let a=view.filter(x=>(!$('filter').selectedIndex||$('filter').value==x.c)&&x.n.toLowerCase().includes($('query').value.toLowerCase()))
+$('count').textContent=a.length+' matches';$('rows').replaceChildren()
+for(let x of a){let r=document.createElement('div');r.className='tx';r.innerHTML='<div><strong></strong><small>'+x.d+'</small></div><select aria-label="Change category">'+opts([...(x.v>0?['Credit']:names),'Transfer','Own account'])+'</select><b>'+money(x.v)+'</b>';r.querySelector('strong').textContent=x.n;r.querySelector('small').textContent=x.d+' · '+(x.file||'');let t=r.querySelector('select');t.value=x.c;t.onchange=()=>{rememberCategory([x]);if(t.value==='Own account')mark([x],true);else{x.c=t.value;x.manualCategory=true;delete x.before}render()};correction(r.firstChild,x);$('rows').append(r)}}
+let verified=null,sourceName=''
+</script>
+<script src="table.js?v=58"></script><script src="excel.js?v=58"></script><script src="analytics.js?v=58"></script><script src="accounts.js?v=58"></script><script src="invest.js?v=58"></script>
+<script src="workspace.js?v=58"></script>
+
+<script src="studio.js?v=58"></script>
+
+<script src="integrity.js?v=58"></script><script src="home.js?v=58"></script>
+
+<style>
+#wallet{background:linear-gradient(125deg,#211d44,#5037a5)}
+#vitals>small{grid-column:2}
+#studio .workgrid p,#wallet summary,#planner label,#activity small{font-size:15px}
+#activity small{color:#484969}
+#review .reviewRow>span{flex:1 1 260px}
+#files .proof{grid-column:1/-1}
+#files{display:block}
+#files>label{margin-top:12px}
+#files>.proof{border-bottom:1px solid #dadbec}
+body{max-width:1380px;font-size:16px;line-height:1.5}
+small,body p,#review small,#studio small,#finder small{font-size:15px}
+body p,body small,#studio p,#finder small{color:#474764}
+#wallet small,#wallet p,#start p,#start small,#buyResult small,.spot small,#studio .spot small{color:#fafaff}
+#studio .workgrid>div{max-height:none;overflow:visible}
+#dashboard .tabs{position:static;transform:none;margin:12px auto 20px;width:min(760px,100%);left:auto;right:auto}
+#wallet>small{display:block;line-height:1.45;margin:6px 0}
+@media(max-width:720px){#dashboard .tabs{left:0;right:0;width:100%;margin:0}}
+.saveBar,#coverage,#exceptions>div{padding:12px 16px;margin:8px 0 14px;border-radius:14px;background:#eeebff;color:#352579;overflow-wrap:anywhere}
+.saveBar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#coverage.warning,#exceptions .warning{background:#fff1d7;color:#753900;border:1px solid #edc276}
+#exceptions p{color:inherit}
+.proof{display:block;min-width:0;padding:8px 0;overflow-wrap:anywhere}
+.proof summary{cursor:pointer;font-size:15px;color:#4430ad}
+.proof p{white-space:pre-wrap}
+#patternBox{background:white;border-radius:14px;padding:14px}#patternBox label{display:block}#review .reviewRow,#review label{display:flex;flex-wrap:wrap;gap:8px;padding:12px 0;border-bottom:1px solid #ddd}
+#review .reviewRow>*,#review label>*{min-width:0;max-width:100%}
+#review input[type=checkbox],#box input[type=checkbox]{width:22px;height:22px}
+#box{width:min(92vw,850px);max-height:88dvh;overflow:auto}
+#box>label{display:block;margin:12px 0}
+:focus-visible{outline:3px solid #0965cb!important;outline-offset:3px;box-shadow:0 0 0 3px white}
+button,select,input{font-size:16px;min-height:42px}
+[hidden]{display:none!important}
+@media(max-width:720px){
+#dashboard .tabs{position:fixed;top:auto;bottom:0;padding-bottom:calc(8px + env(safe-area-inset-bottom))}
+html{scroll-padding-bottom:110px}body{padding-bottom:calc(120px + env(safe-area-inset-bottom))}
+#dashboard nav:first-child{flex-wrap:wrap}#dashboard nav>div{max-width:100%}
+#period{max-width:52vw}#cur{max-width:28vw}
+#dashboard .tabs button{font-size:13px;padding-inline:2px;min-width:0}
+#dashboard .tabs{grid-template-columns:repeat(5,minmax(0,1fr))}
+.proof select{max-width:100%}
+}
+</style>
+<style>
+#actions .checkCard{background:#fff6e6;border:1px solid #e2ae55;border-left:5px solid #b26700;margin:12px 0;padding:16px;border-radius:14px;overflow-wrap:anywhere}
+#actions .resolved{background:#edfaf5;border-color:#268661}
+#actions small{display:block;margin:6px 0}
+#actions select{display:block;width:100%;margin-top:14px;color:#271958;background:white}
+#actions label{display:grid;grid-template-columns:24px 1fr;align-items:start;gap:12px}
+#actions label input{margin:0;min-height:22px}
+#box #go{position:sticky;bottom:0;max-width:100%;white-space:normal}
+#progressText{font-size:19px}
+</style>
+<link rel=stylesheet href="saving.css?v=58">
+<section id=saving hidden aria-label="Savings calendar">
+<div class=svHead svTop><button id=svExit>← Back</button><div><small>DAILY SAVINGS</small><h2 id=svTitle>My savings goal</h2></div><button id=svEdit>Edit goal</button></div>
+<div class=svHead id=goalSwitch><select id=svPick aria-label="Switch savings goal"></select><button class=main id=svNew>+ New goal</button></div><form id=svForm hidden>
+<label>Goal name<input name=goal required maxlength=44></label>
+<label>Target in rupees<input name=amount type=number min=1 max=100000000 step=.01 required inputmode=decimal></label>
+<label>Start date<input name=start type=date min=2000-01-01 max=2099-12-31 required></label>
+<label>Duration<input name=length type=number min=1 step=1 required inputmode=numeric></label>
+<label>Time unit<select name=unit><option value=months>Months</option><option value=days>Days</option></select></label>
+<label>Daily schedule<select name=styleMode><option value=equal>Standard · even</option><option value=rise>Dynamic · increasing</option><option value=shuffle>Shuffle challenge</option></select></label>
+<label>Daily rounding<select name=rounding><option value=auto>Auto · recommended</option><option value=5>₹5</option><option value=10>₹10</option><option value=50>₹50</option><option value=100>₹100</option><option value=500>₹500</option><option value=exact>Exact · paise</option></select></label>
+<div><strong id=svPreview aria-live=polite></strong><p>Standard keeps deposits close together. Dynamic increases in steps. Shuffle mixes larger and smaller amounts and keeps the same order after refresh. One deposit may adjust to match your target.</p><button class=main>Apply goal</button> <button type=button id=svCancel>Cancel</button></div>
+</form>
+<div class=svLayout>
+<div class=svSide>
+<div class=svHero><small id=svGoal></small><strong id=svSaved></strong><div class=svRail><div id=svFill></div></div><div id=svPct></div><hr><div>Remaining <b id=svLeft></b></div><div>Days marked <b id=svCount></b></div></div>
+<div class=svPace><strong id=svPace></strong><p id=svNote></p><span id=svDaily></span></div>
+<div id=svChange role=status></div>
+</div>
+<div class=svCalendar>
+<div class=svHead><div><button id=svPrev aria-label="Previous month">‹</button> <select id=svMonth aria-label="Calendar month"></select> <button id=svNext aria-label="Next month">›</button></div><button id=svToday>Today</button></div>
+<p id=svMonthSum></p>
+<div class=svWeek aria-hidden=true><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
+<div id=svGrid></div>
+<p>Tap a date to mark it saved. Future dates can be marked early when income comes in lumps.</p>
+</div></div>
+<p id=svStorage></p><div class=svDanger><button id=svClear>Reset progress</button><button id=svForget>Delete local goal</button></div>
+</section>
+<script src="saving.js?v=58"></script>
+<script>
+$('homeLogo').onclick=()=>{try{window.hideSavings()}catch{};if(typeof books!=='undefined'&&books.length){$('start').hidden=true;$('dashboard').hidden=false;if(typeof tab==='function')tab(false)}else{$('dashboard').hidden=true;$('start').hidden=false}window.scrollTo(0,0)}
+$('samplePF').onclick=()=>{
+ if(books.length||unsaved){alert('Save your workspace and start a fresh session to try the demo.');return}
+ const transfer=new DataTransfer()
+ transfer.items.add(new File([`Date,Description,Debit,Credit
+2026-04-01,Example salary,,35000.00
+2026-04-02,Zomato,2400.00,
+2026-04-04,Uber,850.00,
+2026-04-05,ASHA TIFFINS,180.00,
+2026-04-06,Agoda hotel booking,3200.00,
+2026-04-08,Blinkit,640.00,
+2026-04-10,Salary bonus,,5000.00
+2026-04-12,District room booking,1900.00,
+2026-04-15,Mobile recharge,299.00,
+`],'Example only.csv',{type:'text/csv'}))
+ $('file').files=transfer.files;$('file').dispatchEvent(new Event('change'))
+ $('batchUnit').value='INR';$('unitCheck').checked=true
+ $('box').classList.add('sampleMode');$('box').showModal();$('box').scrollTop=0;$('go').click()
+}
+$('erasePF').onclick=()=>{
+ if(!confirm('Erase this site’s saved workspace, contacts, name, all savings goals and unsaved changes in this browser? This cannot be undone. Original documents, downloaded backups and other sites stay untouched. Close other Pocketflow tabs first.'))return
+ try{
+ for(const k of ['pf.daily.1','pf.daily.2','pf.contacts.v1','pf.nickname','pf.save.1'])localStorage.removeItem(k)
+ unsaved=false;location.replace(location.pathname)
+ }catch{alert('Could not finish clearing storage. Check browser permissions.')}
+}
+</script><script>if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{})</script>
+<style id=v58>
+:root{--ink:#211d42;--mut:#5b5875;--line:#e6e3f2;--pri:#6544ea;--priD:#352579;--soft:#f4f2fb;--ok:#0b7a5c;--bad:#b03443}
+*{box-sizing:border-box}
+:focus-visible{outline:3px solid #8b6ff0!important;outline-offset:2px;box-shadow:none!important}
+button,select,input{min-height:44px}
+header{position:sticky;top:0;z-index:60;background:rgba(246,246,250,.92);backdrop-filter:blur(10px);padding:8px 2px;margin-bottom:10px;gap:12px}
+#homeLogo{min-height:48px;border-radius:14px;margin-right:8px}
+#homeLogo:active{background:#ece8fb}
+.tools{gap:10px}
+#filesTab{background:#fff!important;color:var(--priD)!important;border:1px solid #d9d4f5}
+section,#patternBox,#decision,#pace,#check{border:1px solid var(--line);border-radius:18px;box-shadow:none}
+.saveBar{padding:8px 12px;margin:0 0 10px;border-radius:14px;background:#fff;border:1px solid var(--line);color:var(--ink);display:flex;align-items:center;gap:10px;flex-wrap:nowrap}
+.saveBar strong{flex:1;min-width:0;font-size:14px;font-weight:600}
+.saveBar button{flex:none}
+#coverage{padding:8px 12px;margin:0 0 10px;border-radius:12px;background:#fff;border:1px solid var(--line);color:var(--mut);font-size:14px}
+#coverage.warning{background:#fff6e6;color:#753900}
+summary{min-height:48px;display:flex;align-items:center;justify-content:space-between;gap:12px;list-style:none;cursor:pointer}
+summary::-webkit-details-marker{display:none}
+summary::after{content:'›';flex:none;font-size:22px;line-height:1;color:var(--pri);transition:transform .15s}
+details[open]>summary::after{transform:rotate(90deg)}
+#finder summary{display:grid}
+#finder summary::after{content:none}
+#decision summary::after{content:none}
+.proof summary{font-size:14px;color:var(--mut);font-weight:600;padding:6px 0}
+#patternBox{padding:6px 16px}
+#patternBox>summary{font-weight:650;color:var(--priD)}
+/* landing */
+#start{border-radius:24px}
+.intro{padding:clamp(18px,3vw,36px)}
+#start .intro h1{font-size:clamp(28px,4.5vw,42px);margin:8px 0}
+#landingImport{background:#7c5cff!important;color:#fff!important;border:0;font-weight:700;padding:14px 18px;border-radius:14px;width:100%}
+#openSavings{border-color:#ffffff99!important}
+#start .sample{border-radius:20px;overflow:hidden}
+.exRow{display:flex;justify-content:space-between;gap:16px;padding:9px 2px;border-top:1px solid #eeeaf8;margin:0!important}
+.exRow b{min-width:92px;text-align:right;font-variant-numeric:tabular-nums}
+#iosHelp summary{min-height:48px}
+footer{text-align:left;padding:18px 4px 30px;line-height:1.55}
+.footLinks{display:flex;flex-wrap:wrap;gap:6px 18px}
+footer a{display:inline-flex;align-items:center;min-height:44px;padding:6px 2px}
+.footBtns{display:flex;flex-wrap:wrap;gap:12px;margin-top:10px}
+#erasePF{color:var(--bad);border:1px solid #eccdd2;background:#fff}
+/* dashboard chrome */
+#dashboard>nav:first-child{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#dashboard>nav:first-child>div:last-child{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end}
+.curNote{flex-basis:100%;text-align:right;color:var(--mut);font-size:13px;padding-right:2px}
+#dashboard .tabs{grid-template-columns:repeat(6,minmax(0,1fr))!important;gap:4px;padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+#dashboard .tabs button{min-height:54px;border-radius:14px;background:var(--soft);color:var(--priD);font-size:12px;padding:6px 1px;gap:3px}
+#dashboard .tabs button.main{background:var(--pri);color:#fff}
+body{padding-bottom:calc(104px + env(safe-area-inset-bottom))!important}
+/* import dialog */
+dialog{border:1px solid var(--line);border-radius:22px;padding:18px}
+dialog::backdrop{background:rgba(24,18,52,.55)}
+#box{width:min(94vw,760px);max-height:92dvh;padding-top:10px}
+#box::before{content:'';display:block;width:44px;height:5px;border-radius:3px;background:#d9d4f5;margin:2px auto 10px}
+#box form{position:sticky;top:-10px;background:#fff;padding:8px 0;z-index:2}
+#box form .row{align-items:center}
+.closeX{width:44px;height:44px;min-height:44px;border-radius:50%;font-size:24px;line-height:1;padding:0;flex:none}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;list-style:none;counter-reset:st;padding:0;margin:10px 0}
+.steps li{counter-increment:st;background:var(--soft);border-radius:12px;padding:10px;font-size:14px}
+.steps li::before{content:counter(st);display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--pri);color:#fff;font-weight:700;margin-bottom:6px}
+.importOpts{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}
+.importOpts label{display:block;font-weight:600;font-size:14px}
+.importOpts select{display:block;width:100%;margin-top:6px}
+.checkRow{display:flex!important;align-items:center;gap:12px;padding:10px 0;cursor:pointer}
+.checkRow input{width:24px;height:24px;flex:none}
+.formatHelp{border:1px solid var(--line);border-radius:14px;padding:2px 14px;margin:8px 0 14px}
+#box input[type=file]{display:block;width:100%;border:2px dashed #b9a9f2;border-radius:16px;padding:18px;background:#faf9ff}
+#box #go{position:sticky;bottom:0;width:100%;padding:15px;background:var(--pri);color:#fff;font-weight:700;box-shadow:0 -8px 20px rgba(53,37,121,.18);z-index:2}
+#review{padding-bottom:76px}
+#box.sampleMode .steps,#box.sampleMode .importOpts,#box.sampleMode .checkRow,#box.sampleMode .formatHelp,#box.sampleMode #file,#box.sampleMode #pwWrap{display:none!important}
+#review .reviewRow{display:grid;grid-template-columns:28px minmax(0,1fr) 132px;align-items:center;gap:6px 10px;padding:10px 0}
+#review .reviewRow>input[type=checkbox]{width:24px;height:24px}
+#review .reviewRow>span{min-width:0;overflow-wrap:anywhere}
+#review .reviewRow>small{grid-column:2;color:var(--mut)}
+#review .reviewRow>select{grid-column:1/-1;width:100%}
+.amountWrap{display:flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:12px;padding:0 10px;background:#fff}
+.amountWrap input{border:0!important;width:100%;min-width:0;padding:10px 0;text-align:right;font-variant-numeric:tabular-nums}
+#review>details>label{display:grid;grid-template-columns:28px 1fr;align-items:start;gap:12px;padding:12px 0}
+#review>details>label input{width:24px;height:24px;margin-top:2px}
+/* home */
+#hello{min-height:48px}
+#bell{width:48px;height:48px;min-height:48px;display:grid;place-items:center;border-radius:50%;padding:0}
+#vitals>small{grid-column:auto}
+#nudges button{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+#nudges button .chev{flex:none;color:var(--pri);font-size:20px}
+.homeTx{border-radius:12px;padding:11px 10px}
+.homeTx:first-child{background:#f6f3ff}
+.chartAxis{display:flex;justify-content:space-between;gap:10px;color:var(--mut)}
+#cats .cat{display:grid;grid-template-columns:minmax(0,1fr) 118px;align-items:center;gap:12px;width:100%;text-align:left;padding:11px 8px;border:0;border-top:1px solid #eeeaf8;background:#fff;border-radius:0}
+#cats .cat span{display:flex;align-items:center;gap:10px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#cats .cat i{width:11px;height:11px;border-radius:50%;flex:none;margin-left:2px}
+#cats .cat b{text-align:right;font-variant-numeric:tabular-nums}
+#cats .cat b small{display:block;color:var(--mut);font-weight:500}
+.strip{border-radius:8px;overflow:hidden;display:flex;height:10px}
+#pace{border-left:1px solid var(--line)}
+#limitBreakdown div{background:#fff;border:1px solid var(--line)}
+#track{height:14px}
+.payline{position:relative;padding-right:30px}
+button.payline b::after{content:'›';position:absolute;right:6px;top:50%;transform:translateY(-50%);font-size:20px;color:var(--pri)}
+.tx{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;align-items:center;padding:12px 2px;border-top:1px solid #eeeaf8}
+.tx>div{min-width:0;overflow-wrap:anywhere}
+.tx>b{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tx select{grid-column:1/-1;width:100%}
+/* insights */
+#analytics>nav:first-child{display:grid;grid-template-columns:1fr 1fr auto;gap:10px}
+#analytics>nav:first-child select{width:100%}
+#analytics>nav:first-child button{background:#fff;border:1px solid var(--line);color:var(--priD)}
+.kpis div{background:#fff;color:var(--ink);border:1px solid var(--line);padding:14px}
+.kpis div:first-child{border-color:#b9a9f2;background:#f6f3ff}
+.kpis small{color:var(--mut)}
+#analytics .grid section{background:#fff}
+.bar{padding:7px 6px;border-radius:10px}
+.bar .row{display:grid;grid-template-columns:minmax(0,1fr) minmax(104px,auto);gap:12px;align-items:baseline}
+.bar .row span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar .row b{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bar .row b::after{content:' ›';color:var(--pri)}
+.bars{max-height:none;overflow:visible}
+/* people / files */
+#contactView{min-height:55vh;padding-bottom:24px}
+.emptyState{background:var(--soft);border:1px dashed #c9bdf3;border-radius:16px;padding:20px;margin:14px 0}
+#files>label{display:grid;grid-template-columns:28px minmax(0,1fr) auto;align-items:center;gap:12px}
+#files>label span{min-width:0;overflow-wrap:anywhere}
+#files>label button{flex:none}
+#sources nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+/* plan / wealth */
+.goalSplit{background:rgba(255,255,255,.35)!important;height:12px}
+#planner .rail,#goals .rail{background:#ddd8f2;height:11px}
+.goalMenu{display:grid!important;grid-template-columns:1fr 1fr;gap:10px}
+.goalMenu button{min-height:52px}
+.poolLabelRow{display:block;font-weight:650;margin:12px 0 6px;color:#fff}
+#goals .pool .pills{display:grid;grid-template-columns:1fr;gap:10px}
+#goals .pool .pills button{width:100%;background:#fff;color:var(--priD);font-weight:650}
+#studio .toolNav{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#studio .toolNav .toolGroup{grid-column:1/-1;font-weight:750;color:var(--priD);margin-top:8px}
+#studio .toolNav button{min-height:64px;text-align:left;padding:12px 14px;border:1px solid var(--line);background:#fff;border-radius:16px}
+#studio .toolNav button.main{background:var(--pri);color:#fff}
+#studio .toolNav button small{display:block;font-weight:500;opacity:.78;margin-top:3px}
+#studio .workgrid>div{max-height:none;overflow:visible}
+#studio .readout{position:static}
+#studio .workgrid>div:first-child{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;align-content:start}
+#studio .workgrid>div:first-child>h2,#studio .workgrid>div:first-child>p,#studio .workgrid>div:first-child>a,#studio .workgrid>div:first-child>button,#studio .workgrid>div:first-child>input[type=file]{grid-column:1/-1}
+#studio label{position:relative;display:block;font-size:14px;font-weight:600}
+#studio label input,#studio label select{display:block;width:100%;margin-top:6px;padding-right:38px}
+#studio .unit{position:absolute;right:12px;bottom:12px;color:var(--mut);font-weight:600;pointer-events:none}
+.linkRow{display:flex;align-items:center;min-height:48px;padding:8px 2px;font-weight:650}
+.quick{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 16px}
+.quick::before{content:'Jump to';font-weight:700;color:var(--mut)}
+/* savings */
+#saving{margin-bottom:104px}
+.svTop{display:flex;align-items:center;gap:12px;flex-wrap:nowrap}
+.svTop>div{flex:1;min-width:0}
+.svHero{background:linear-gradient(130deg,#211947,#4b32a8);border-radius:20px;overflow:hidden}
+.svPace{background:rgba(255,255,255,.12);color:#fff;margin:14px 0 0;padding:14px}
+.svPace p{color:#ece8ff}
+#svPrev,#svNext{width:48px;height:48px;min-height:48px;font-size:24px;padding:0}
+#svGrid button[aria-current]{box-shadow:inset 0 0 0 3px #0fa88a;color:#075d4c}
+#svGrid button[aria-pressed=true] span{text-decoration:none!important}
+#svGrid button.offMonth{background:#fafafa;color:#a09cb4;border-style:dashed}
+#svChange{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:10px}
+.svDanger{display:flex;justify-content:space-between;gap:28px;margin-top:18px}
+#svForget{color:var(--bad);border:1px solid #eccdd2;background:#fff}
+@media(max-width:740px){
+ .steps{grid-template-columns:1fr 1fr}
+ .importOpts{grid-template-columns:1fr}
+ #analytics>nav:first-child{grid-template-columns:1fr 1fr}
+ #analytics>nav:first-child button{grid-column:1/-1}
+ #studio .workgrid{grid-template-columns:1fr}
+ #review .reviewRow{grid-template-columns:28px minmax(0,1fr) 118px}
+ .saveBar{flex-wrap:wrap}
+ .svTop{flex-wrap:wrap}
+}
+/* v58 iPhone audit fixes */
+html{scroll-padding-top:88px}
+header{background:#f6f6fa!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:0 1px 0 var(--line),0 8px 18px rgba(246,246,250,.96)}
+h1,h2,h3,section,details,#studio .workgrid h2{scroll-margin-top:88px!important}
+/* Wealth: keep fields and results in separate, non-overlapping tracks */
+#studio .workgrid{align-items:start}
+#studio .workgrid>div{min-width:0;align-self:start}
+#studio .workgrid>div:first-child{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+#studio label{min-width:0;align-self:start}
+#studio label input,#studio label select{min-width:0;max-width:100%}
+#studio .unit{right:12px;bottom:13px;max-width:32px;text-align:right}
+#studio .readout{position:static!important;clear:both}
+#studio .toolNav button.main small{color:#f0ecff!important;opacity:1}
+/* Savings: content-sized cards and visible schedule/pace copy */
+.svLayout{align-items:start;align-content:start;grid-auto-rows:auto}
+.svSide,.svCalendar,.svHero,.svPace,#svChange{align-self:start;height:auto;min-height:0}
+.svHero{padding-bottom:18px}
+.svPace{display:block}
+#svDaily{display:block;margin-top:10px;color:#f0ecff;line-height:1.5;overflow-wrap:anywhere}
+#svChange:empty{display:none}
+#svChange{width:100%}
+@media(max-width:760px){
+ .svLayout{grid-template-rows:auto auto auto auto}
+ .svHero{grid-row:1}.svCalendar{grid-row:2}#svChange{grid-row:3;margin:0}.svPace{grid-row:4;margin:0}
+}
+/* Avoid stretched, half-empty cards */
+.homeGrid,.grid{align-items:start}
+.homeGrid>section,.grid>section{align-self:start;height:auto;min-height:0}
+#vitals{grid-template-columns:88px minmax(0,1fr)}
+#vitals>h2,#vitals>small,#vitals>details{grid-column:2;min-width:0;width:100%}
+#vitals>details summary{width:100%}
+#contactView{min-height:0!important}
+#finder{height:auto;min-height:0}
+#box.sampleMode{padding-bottom:18px}
+#box.sampleMode #review{padding-bottom:12px}
+#box.sampleMode #msg:empty{display:none;margin:0}
+/* Category percentages share the amount column's right edge */
+#cats .cat b{min-width:0}
+#cats .cat b small{width:auto;margin-left:auto;text-align:right}
+/* Period/currency use the full row instead of hugging the right */
+#dashboard>nav:first-child{width:100%}
+#dashboard>nav:first-child>div:last-child{flex:1 1 100%;width:100%;justify-content:flex-start}
+#period{flex:1 1 auto;min-width:0;max-width:none}
+#cur{flex:0 0 104px;width:104px}
+.curNote{text-align:left}
+@media(max-width:740px){
+ #studio .workgrid{grid-template-columns:minmax(0,1fr);gap:18px}
+ #studio .workgrid>div:first-child{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #studio .readout{margin-top:2px}
+ #dashboard>nav:first-child>div:last-child{display:grid;grid-template-columns:minmax(0,1fr) 104px;gap:8px}
+ .curNote{grid-column:1/-1}
+}
+@media(max-width:380px){#studio .workgrid>div:first-child{grid-template-columns:minmax(0,1fr)}}
+
+</style>
+<script>
+function openImport(){$('box').classList.remove('sampleMode');$('pwWrap').hidden=true;$('box').showModal();$('box').scrollTop=0}
+$('landingImport').onclick=openImport
+$('filesBack').onclick=()=>tab(false)
+$('file').addEventListener('change',e=>{$('pwWrap').hidden=![...e.target.files].some(f=>/\.pdf$/i.test(f.name)||f.type==='application/pdf')})
+$('box').addEventListener('close',()=>$('box').classList.remove('sampleMode'))
+document.body.append(document.querySelector('footer'))
+function refreshChrome(){
+ const home=!$('overview').hidden,files=!$('sources').hidden
+ $('coverage').style.display=(home||files)?'':'none'
+ $('patternBox').style.display=home?'':'none'
+}
+document.querySelectorAll('.tabs button,#filesTab').forEach(b=>b.addEventListener('click',()=>queueMicrotask(refreshChrome)))
+</script>
