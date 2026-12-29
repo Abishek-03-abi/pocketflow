@@ -79,14 +79,17 @@
 #studio .toolNav{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:14px 0 22px}
 #studio button{font-size:14px;font-weight:600;padding:12px 6px}
 #studio select{width:100%;margin-top:6px}
-#studio .workgrid{display:grid;grid-template-columns:2fr 3fr;gap:20px;align-items:start}
-#studio .workgrid>div{min-width:0;max-height:560px;overflow:auto;padding:4px}
-#studio .readout{background:#f6f6fc;border-radius:20px;padding:16px!important}
+#studio .workgrid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:16px;align-items:start}
+#studio .workgrid>div{min-width:0;width:100%;max-height:none;overflow:visible;padding:4px}
+#studio .readout{position:static;width:100%;min-width:0;background:#f6f6fc;border-radius:20px;padding:16px!important}
 #studio .spot{padding:18px;color:white;background:linear-gradient(115deg,#201940,#563cc6);border-radius:16px;margin-bottom:12px}
+#studio .spot small,#studio .spot strong{display:block;overflow-wrap:anywhere}
 #studio .spot strong{font-size:clamp(20px,3vw,30px);margin:8px 0}
 #studio .spot small{color:#ece8ff}
-#studio .answer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;padding:11px;background:white;border-radius:10px;margin:8px 0;font-size:14px}
+#studio .answer{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:4px 12px;padding:11px;background:white;border-radius:10px;margin:8px 0;font-size:14px}
+#studio .answer span,#studio .answer b{min-width:0;overflow-wrap:anywhere}
+#studio .answer b{text-align:right}
 #studio .track{height:7px;border-radius:8px;overflow:hidden;background:#e4e4ef}
 #studio .track div{height:100%}
 #studio .wheel{width:140px;height:140px;margin:16px auto;border-radius:100%;mask:radial-gradient(circle,transparent 43%,black 44%)}
-@media(max-width:720px){#studio .workgrid{grid-template-columns:1fr}#studio .toolNav{grid-template-columns:repeat(2,1fr)}#studio .workgrid>div:first-child{max-height:340px}#studio button{font-size:13px}#studio input,#studio select{font-size:16px}}
+@media(max-width:760px){#studio .workgrid{grid-template-columns:minmax(0,1fr)}#studio .toolNav{grid-template-columns:repeat(2,minmax(0,1fr))}#studio button{font-size:13px}#studio input,#studio select{font-size:16px}}
