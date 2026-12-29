@@ -107,7 +107,7 @@ function config(q,list){
  let step=list.step,adj=step&&list.find(r=>r.v%(step*100))
  return mode+' · '+(q.rounding==='auto'?'Auto · ':'')+(step?'₹'+step+' steps':'Exact to paise')+(adj?' · '+money(adj.v)+' on '+fmt(adj.date)+' to balance the total':'')
 }
-document.querySelector('.svHero')?.append($('svPace'))
+document.querySelector('.svHero')?.append(document.querySelector('div.svPace'))
 function render(){
  let now=iso(today()),all=sum(rows),saved=sum(rows.filter(done)),left=all-saved,available=rows.filter(r=>r.date>=now&&!done(r)).length,
  delta=saved-sum(rows.filter(r=>r.date<now)),pct=saved/all*100,
