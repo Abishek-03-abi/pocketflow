@@ -216,7 +216,7 @@ $('go').onclick=async()=>{
  pairs.push(other)
  }
  mark(pairs,true)
- for(const b of ready)failures=failures.filter(x=>x.name!==b.name&&x.name!==retryName);retryName='';$('cur').value=ready[0].unit;books.push(...ready);dirty();$('matches').replaceChildren();selectors();combine();tab(false);$('box').close();window.scrollTo(0,0);return
+ for(const b of ready)failures=failures.filter(x=>x.name!==b.name&&x.name!==retryName);retryName='';$('cur').value=ready[0].unit;books.push(...ready);dirty();for(const file of ready)if(file.name!=='Example only.csv')window.pfUsage?.('import_success');$('matches').replaceChildren();selectors();combine();tab(false);$('box').close();window.scrollTo(0,0);return
  }
  batch=[];let seen=new Set(books.flatMap(b=>b.rows.map(keyOf)))
  $('review').replaceChildren()
@@ -228,7 +228,7 @@ $('go').onclick=async()=>{
  reviewBook(b,seen);batch.push(b)
  }catch(e){if(token!==session)return;const reason=e.name==='PasswordException'?'Check PDF password.':e.message
  if(e.headers?.length){showMapping(f,e.headers,seen);continue}
- if(!reason.startsWith('Already added'))recordFailure(retryName||f.name,reason)
+ if(!reason.startsWith('Already added')){recordFailure(retryName||f.name,reason);if(f.name!=='Example only.csv')window.pfUsage?.('import_failed')}
  add($('review'),'p',f.name+' · '+reason)}
  }
  $('pw').value=''

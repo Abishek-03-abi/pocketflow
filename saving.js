@@ -134,7 +134,7 @@ function render(){
  s.textContent=val.length>(grid.clientWidth<530?5:10)?'₹'+(r.v/100).toLocaleString('en-IN',{notation:'compact',maximumFractionDigits:1}):val
  b.append(s);grid.append(b)
  b.onclick=()=>{
- if(done(r)){marked.delete(r.date);delete locked[r.date]}else{marked.add(r.date);locked[r.date]=r.v}
+ if(done(r)){marked.delete(r.date);delete locked[r.date]}else{marked.add(r.date);window.pfUsage?.('saving_mark');locked[r.date]=r.v}
  save();rows=plan(p,locked);render();put('Change',label+(done(r)?' saved':' undone')+' · '+money(sum(rows.filter(done)))+' saved in total')
  if(done(r)){let undo=document.createElement('button');undo.textContent='Undo';undo.onclick=()=>grid.children[[...grid.children].findIndex(x=>x.getAttribute('aria-label')===label)]?.click();$('svChange').append(undo)}
  grid.querySelector('[aria-label="'+label+'"]')?.focus({preventScroll:true})
@@ -159,7 +159,7 @@ $('svEdit').onclick=()=>{creating=false;edit(p)}
 $('svCancel').onclick=()=>{creating=false;form.hidden=true}
 form.onsubmit=e=>{
  e.preventDefault();let q=preview();if(!q)return
- if(creating){active=goals.length;marked=new Set();locked={}}
+ if(creating){window.pfUsage?.('goal_create');active=goals.length;marked=new Set();locked={}}
  creating=false;p=q;save();form.hidden=true;init();put('Change','Goal saved.')
 }
 $('svPrev').onclick=()=>{month=months[months.indexOf(month)-1];render()}
@@ -175,7 +175,7 @@ $('svForget').onclick=()=>{if(confirm('Delete this goal and its checkmarks from 
 }}
 let hidden=[]
 window.hideSavings=()=>{for(let [el,h] of hidden)el.hidden=h;hidden=[];$('saving').hidden=true;$('savingTab').className=''}
-$('savingTab').onclick=$('openSavings').onclick=()=>{
+$('savingTab').onclick=$('openSavings').onclick=()=>{window.pfUsage?.('savings_open');
  if(!$('dashboard').hidden){
  tab(false);$('overview').hidden=true;$('home').className='';$('savingTab').className='main'
  hidden=[$('patternBox'),$('period').parentElement,$('status'),$('coverage'),$('title')].map(el=>[el,el.hidden])

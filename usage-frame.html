@@ -1,0 +1,23 @@
+<!doctype html><meta charset=utf-8><meta name=referrer content=no-referrer>
+<title>Pocketflow</title><script>
+const [id,client,source]=location.hash.slice(1).split(',');
+if(parent!==window && location.origin==='https://abishek-03-abi.github.io' && /^G-[A-Z0-9]+$/.test(id) && /^[a-f0-9-]{36}$/.test(client)){
+ window.dataLayer=[];
+ function gtag(){dataLayer.push(arguments)}
+ gtag('consent','default',{analytics_storage:'granted',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'});
+ gtag('js',new Date());
+ const options={client_id:client,page_location:location.origin+'/pocketflow/',page_referrer:'',page_title:'Pocketflow',allow_google_signals:false,allow_ad_personalization_signals:false,send_page_view:false};
+ if(/^(google|bing|instagram|facebook|linkedin|whatsapp|github|reddit|youtube|x)$/.test(source)){
+   options.campaign_source=source;options.campaign_medium='referral';
+ }
+ gtag('config',id,options);
+ gtag('event','page_view');
+ addEventListener('message',e=>{
+   if(e.origin===location.origin&&e.source===parent&&['import_success','import_failed','savings_open','goal_create','saving_mark'].includes(e.data))gtag('event',e.data);
+ });
+ const tag=document.createElement('script');
+ tag.src='https://www.googletagmanager.com/gtag/js?id='+id;
+ document.head.append(tag);
+ parent.postMessage('pf-ready',location.origin);
+}
+</script>
