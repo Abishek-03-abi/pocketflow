@@ -88,8 +88,8 @@ function openTool(id){
  field.oninput=()=>{state[key]=field.value;tick()};fields.push(field)
  return ()=>typeof val==='string'?field.value:+field.value
  }
- function choice(label,items,initial=0){
- const el=put(put(left,'label',label),'select','')
+ function choice(label,items,initial=0,cls=''){
+ const el=put(put(left,'label',label,cls),'select','')
  items.forEach(x=>put(el,'option',x));el.selectedIndex=initial;el.onchange=()=>tick()
  return ()=>el.selectedIndex
  }
@@ -126,10 +126,12 @@ function openTool(id){
  const splits=assets.map((name,i)=>[input(name+' share %',[35,15,20,10,20][i],0,100),input(name+' return %',[9,8,6,5,0][i],-90,60)])
  calc=()=>{
  let used=0,slices=[],total=0
- splits.forEach(([w,r],i)=>{slices.push(palette[i]+' '+used+'% '+(used+w())+'%');used+=w();total+=compound(m()*w()/100,r()/100,y()*12)})
+ splits.forEach(([w,r],i)=>{const share=Math.max(0,Math.min(100,w()));if(share>0)slices.push(palette[i]+' '+used+'% '+(used+share)+'%');used+=w();total+=compound(m()*w()/100,r()/100,y()*12)})
  if(Math.abs(used-100)>.000001)return text(right,'Allocated '+used+'%. Adjust to 100% to project.')
  banner(right,'Projected portfolio',cash(total),cash(m()*12*y())+' contributed')
- let ring=put(right,'div','','wheel');ring.style.background='conic-gradient('+slices.join(',')+')'
+ let ring=put(right,'div','','wheel');ring.setAttribute('role','img');ring.setAttribute('aria-label','Portfolio allocation donut chart')
+ ring.style.backgroundColor='transparent'
+ ring.style.backgroundImage='radial-gradient(circle at center,#f6f6fc 0 42%,transparent 43%),conic-gradient(from -90deg,'+(slices.join(',')||palette[0]+' 0% 100%')+')'
  splits.forEach(([w],i)=>{let l=result(assets[i]+' · '+w()+'%',cash(m()*w()/100));l.style.borderLeft='5px solid '+palette[i]})
  result('Equity exposure',splits[0][0]()+splits[1][0]()+'%')
  text(right,'Higher equity exposure increases sensitivity to stock market declines. Returns are editable examples in the display currency.')
@@ -171,7 +173,8 @@ function openTool(id){
  const amount=input('Starting amount',10000),start=choice('Start of year',['2022','2023','2024','2025']),end=choice('End of year',['2022','2023','2024','2025'],3),fd=input('Deposit rate %',6,0,30),fx=input('USD exchange change over period %',0,-99,500)
  text(left,'For a stock, fund or custom date range, import a price CSV. Use adjusted prices and FX in display currency per unit of asset currency. Use 1 for domestic assets.')
  upload(left,false)
- let from=put(put(left,'label','Custom start'),'input',''),to=put(put(left,'label','Custom end'),'input','')
+ const customRange=put(left,'div','','customRange')
+ let from=put(put(customRange,'label','Custom start'),'input',''),to=put(put(customRange,'label','Custom end'),'input','')
  from.type=to.type='date';from.oninput=to.oninput=()=>tick()
  put(left,'button','Find an Indian mutual fund').onclick=()=>$('lookup').scrollIntoView()
  calc=()=>{
@@ -223,9 +226,9 @@ function openTool(id){
  }
  }else if(id===8){
  const options=['Apple · FY2024 example',...screens.flatMap(s=>s.rows.map(r=>r[0]))]
- const pick=choice('Company',options),editor=put(left,'div','')
+ const pick=choice('Company',options,0,'fullField'),editor=put(left,'div','','stockEditor')
  const labels=['Sales prior','Sales latest','Profit prior','Profit latest','Debt','Equity prior','Equity latest','Operating cash','Capital spending','Price per share','EPS','Dividend prior','Dividend latest','Max drawdown % (negative)','Peer P/E']
- let current=-1,inputs=[],stamp=put(left,'div','')
+ let current=-1,inputs=[],stamp=put(left,'div','','fullField filingField')
  text(left,'Use annual filings in consistent units. The Apple example uses USD millions except per-share figures. Blank metrics stay unavailable.')
  calc=()=>{
  if(current!==pick()){

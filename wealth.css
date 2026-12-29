@@ -91,5 +91,14 @@
 #studio .answer b{text-align:right}
 #studio .track{height:7px;border-radius:8px;overflow:hidden;background:#e4e4ef}
 #studio .track div{height:100%}
-#studio .wheel{width:140px;height:140px;margin:16px auto;border-radius:100%;mask:radial-gradient(circle,transparent 43%,black 44%)}
+#studio .wheel{width:140px;height:140px;aspect-ratio:1;margin:16px auto;border-radius:50%;background-color:transparent;background-repeat:no-repeat;-webkit-mask:none;mask:none}
 @media(max-width:760px){#studio .workgrid{grid-template-columns:minmax(0,1fr)}#studio .toolNav{grid-template-columns:repeat(2,minmax(0,1fr))}#studio button{font-size:13px}#studio input,#studio select{font-size:16px}}
+
+/* v61: shrinkable date row, full-width stock fields */
+#studio .customRange{grid-column:1/-1;display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px;width:100%;min-width:0}
+#studio .customRange label{min-width:0;width:100%}
+#studio .customRange input[type=date]{display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box;padding-inline:8px}
+#studio .workgrid>div:first-child>label.fullField{grid-column:1/-1;width:100%;min-width:0}
+#studio .workgrid>div:first-child>div.fullField{grid-column:1/-1;display:block!important;width:100%;min-width:0}
+#studio .fullField label,#studio .fullField input,#studio .fullField select{display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box}
+#studio .filingField label{width:100%}
