@@ -2,11 +2,11 @@ function likelyPerson(n){
  const {label}=recipient(n)
  // Merchant / eatery / stay names are never people, even when the bank
  // truncates them (e.g. "TVK CASU" for casual dining, "HOUSE OF ...").
- if(/\b(?:p2m|health|healthcare|hotels?|lodge|lodging|inn|suites?|resorts?|homestays?|restaurants?|cafe|cafes|cafeteria|tiffins?|bakery|bakeries|bakers|foods?|kitchens?|biryani|pizzeria|pizza|burgers?|mess|canteen|dhaba|eatery|eateries|grills?|sweets?|juices?|coffee|tea|chai|dosa|idli|meals?|snacks?|casual|dining|bistro|diner|trattoria|kebab|shawarma|momos?|catering|caterers|confectionery|desserts?|gelato|kulfi|chaat|milano|italiano|italia|agoda|district|booking|oyo|merchant|stores?|shop|enterprises|traders|mart|limited|pvt|ltd|private|services|solutions|online|bank|paytm|technologies|payments?|recharge|unknown|india|com|retail|station|centre|center|medical|agency|bill|auto|cash|atm|fee|market|industries|company|sons|textiles|jewellers|jewelers|travels|tours)\b/i.test(label)||/\bp2m\b/i.test(n))return false
+ if(/\b(?:p2m|health|healthcare|hotels?|lodge|lodging|inn|suites?|resorts?|homestays?|restaurants?|cafe|cafes|cafeteria|tiffins?|bakery|bakeries|bakers|foods?|kitchens?|biryani|pizzeria|pizza|burgers?|mess|canteen|dhaba|eatery|eateries|grills?|sweets?|juices?|coffee|tea|chai|dosa|idli|meals?|snacks?|casual|dining|bistro|diner|trattoria|kebab|shawarma|momos?|catering|caterers|confectionery|desserts?|gelato|kulfi|chaat|milano|italiano|italia|agoda|district|booking|oyo|merchant|stores?|shop|enterprises|traders|mart|limited|pvt|ltd|private|services|solutions|online|bank|paytm|phonepe|gpay|google pay|bhim|amazon pay|cred|mobikwik|whatsapp|navi|super\.money|super money|technologies|payments?|recharge|unknown|india|com|retail|station|centre|center|medical|agency|bill|auto|cash|atm|fee|market|industries|company|sons|textiles|jewellers|jewelers|travels|tours|digital|motors|sales|silks|kirana|hardware|electronics|hostel|bhavan|subway|barbeque|zostel|marriott|hilton|hyatt|radisson|fabhotel|self)\b/i.test(label)||/\bp2m\b/i.test(n))return false
  if(/\bhouse\s+of\b/i.test(label)||/^(?:shree|shri|sri)\s+\p{L}{1,2}$/iu.test(label))return false
  // Truncated merchant keywords: a token of 4+ letters that is a strict
  // prefix of a merchant word (casu<casual, restau<restaurant, hote<hotel).
- const merchantWords=['restaurant','casual','cafeteria','tiffin','biryani','pizzeria','eatery','canteen','kitchen','hotel','lodging','resort','homestay','coffee','burger','dhaba','bakery','sweets','juice','grill','mess','cafe','pizza']
+ const merchantWords=['restaurant','casual','cafeteria','tiffin','biryani','pizzeria','eatery','canteen','kitchen','hotel','lodging','resort','homestay','coffee','burger','dining','hostel','dhaba','bakery','sweets','juice','grill','mess','cafe','pizza']
  if(label.toLowerCase().split(/[^a-z]+/).some(w=>w.length>=4&&merchantWords.some(k=>k.length>w.length&&k.startsWith(w))))return false
  if(/\bp2p\b/i.test(n))return true
  if(!/^[\p{L}\p{M}.'’-]+(?:\s+[\p{L}\p{M}.'’-]+){0,5}$/u.test(label))return false
@@ -16,11 +16,11 @@ function recipient(n){
  const original=n
  n=n.replace(/\s+/g,' ').trim()
  const fallback=n.match(/[\w.-]+@[\w.-]+/i)?.[0].toLowerCase()
- n=n.replace(/[\s(/-]*value\s*date\b.*$/i,'').trim()
- n=n.trim().replace(/^(?:paid to|sent to|money sent to|transferred to|received from)\s+/i,'')
+ n=n.replace(/[\s(/-]*value\s*date\b.*$/i,'').trim().replace(/^(?:to|by)\s+transfer\s*[-/]\s*/i,'')
+ n=n.trim().replace(/^(?:paid to|sent to|money sent to|transferred to|received from)\s+/i,'').replace(/\s+via\s+(?:phonepe|google pay|gpay|paytm|bhim|amazon\s*pay|cred|mobikwik|whatsapp(?: pay)?|navi|super\.money)\s*$/i,'').replace(/^(?:phonepe|google pay|gpay|paytm|bhim|amazon\s*pay|cred|mobikwik|whatsapp(?: pay)?|navi|super\.money)\s*[\/:]\s*/i,'')
  const handle=n.match(/[\w.-]+@[\w.-]+/i)?.[0].toLowerCase()||fallback
  const parts=n.trim().split(/[\/|:]+|\s*-\s*(?=\d{7,}\b)|(?<=\d{7})-\s*/).map(s=>s.trim())
- let label=parts.find(s=>s&&!/^(?:upi|dr|cr|p2[am]|neft|imps|rtgs|utr|payment|to|from|transfer|[a-z]{0,6}\d{6,})$/i.test(s)&&!s.includes('@'))
+ let label=parts.find(s=>s&&!/^(?:upi|dr|cr|p2[amp]|neft|imps|rtgs|utr|payment|to|from|transfer|[a-z]{0,6}\d{6,})$/i.test(s)&&!s.includes('@'))
  label=(label||handle||n||original).replace(/^(?:mr|mrs|ms|shri|smt)\.?\s+/i,'').replace(/\s+/g,' ').trim()
  if(/^(mr|mrs|ms|shri|smt|upi|dr|cr)\.?$/i.test(label))label=handle||"Unknown UPI"
  return {label,key:handle||label.toLowerCase(),handle}

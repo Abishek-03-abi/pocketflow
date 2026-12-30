@@ -75,104 +75,169 @@ export function parsePaytmLine(line,period){
 // Wrapped narration lines append to the previous row. Any row that does
 // not reconcile throws, so the caller can fall back to the generic parser.
 export function parseLayoutText(lines,initialBalance,page=1){
- const heads=[
-  ['hdfc',/\bdate\b.*\bnarration\b.*\bvalue\b.*\bwithdrawals?\b.*\bdeposits?\b.*\bclosing balance\b/i,[-1,1],2,0],
-  ['icici',/(?:s\.?\s*no|serial).*value date.*(?:transaction|txn) date.*remarks.*withdrawals?\b.*\bdeposits?\b.*\bbalance\b/i,[-1,1],2,1],
-  ['icici',/\bdate\b.*\bmode\b.*\bparticulars\b.*\bdeposits?\b.*\bwithdrawals?\b.*\bbalance\b/i,[1,-1],1,0],
-  ['axis',/\b(?:tran|transaction) date\b.*\bparticulars\b.*\bdebit\b.*\bcredit\b.*\bbalance\b/i,[-1,1],1,0],
-  // TMB / KVB / YES / City Union / IOB / Canara / PNB and similar.
-  // Optional cheque/reference column is stripped from narration.
-  ['generic',/\bdate\b.*\bvalue date\b.*\b(?:particulars|description|narration|remarks)\b.*\b(?:cheque|chq|reference|ref)\b.*\bdebit\b.*\bcredit\b.*\bbalance\b/i,[-1,1],2,0,true],
-  ['generic',/\bdate\b.*\bvalue date\b.*\b(?:particulars|description|narration|remarks)\b.*\b(?:cheque|chq|reference|ref)\b.*\bwithdrawals?\b.*\bdeposits?\b.*\bbalance\b/i,[-1,1],2,0,true],
-  ['generic',/\bdate\b.*\bvalue date\b.*\b(?:particulars|description|narration|remarks)\b.*\bwithdrawals?\b.*\bdeposits?\b.*\bbalance\b/i,[-1,1],2,0],
-  ['generic',/\bdate\b.*\bvalue date\b.*\b(?:particulars|description|narration|remarks)\b.*\bdebit\b.*\bcredit\b.*\bbalance\b/i,[-1,1],2,0],
-  ['generic',/\bdate\b.*\b(?:particulars|description|narration|remarks)\b.*\b(?:cheque|chq|reference|ref)\b.*\b(?:debit|withdrawals?)\b.*\b(?:credit|deposits?)\b.*\bbalance\b/i,[-1,1],1,0,true],
-  ['generic',/\bdate\b.*\b(?:particulars|description|narration|remarks)\b.*\bdebit\b.*\bcredit\b.*\bbalance\b/i,[-1,1],1,0],
-  ['generic',/\bdate\b.*\b(?:particulars|description|narration|remarks)\b.*\bwithdrawals?\b.*\bdeposits?\b.*\bbalance\b/i,[-1,1],1,0]]
- let kind=null,signs=null,dateCount=1,dateIndex=0,stripCheque=false,opening=initialBalance,prev=initialBalance
+ if(!Array.isArray(lines))return null
+ if(lines.length>30000)throw Error('Statement page too large to verify safely')
+ // Header-driven layout detection (all 32 banks + UPI apps researched from
+ // public converter/specimen column docs; synthetic fixtures in tests).
+ // Split debit/credit, single-amount Dr/Cr, narration-last (PNB), and
+ // no-balance UPI amount layouts. Direction is proven by running-balance
+ // delta where a balance exists; otherwise by explicit sign/flag/paid-
+ // received wording. Unknown direction or mismatch throws so read() can
+ // fall back / flag the file instead of guessing or crashing.
+ const detect=line=>{
+  const h=' '+line.toLowerCase().replace(/[^a-z0-9/]+/g,' ')+' '
+  const narr=h.search(/\b(particulars|particular|description|narration|remarks|details|activity|memo|transaction|reference)\b/)
+  const debit=h.search(/\b(debits?|debited|withdrawals?|withdraw|withdrawl|withdraws|paid out|out|dr)\b/)
+  const credit=h.search(/\b(credits?|credited|deposits?|paid in|in|cr)\b/)
+  const balance=h.search(/\b(balance|bal)\b/),amount=h.search(/\bamount\b/)
+  const dateWords=[...h.matchAll(/\b(date|dt)\b/g)]
+  if(narr<0||!dateWords.length)return null
+  const valueAt=h.search(/\bvalue (date|dt)\b/)
+  const txnAt=h.search(/\b(transaction|txn|tran|post|posting) date\b/)
+  const dateIndex=valueAt>=0&&txnAt>valueAt?1:0
+  const dateCount=Math.min(2,Math.max(1,dateWords.length))
+  if(debit>=0&&credit>=0&&balance>=0)
+   return{mode:'split',signs:debit<credit?[-1,1]:[1,-1],dateCount,dateIndex,narrLast:narr>balance}
+  if(amount>=0&&balance>=0)
+   return{mode:'single',signs:[-1,1],dateCount,dateIndex,narrLast:narr>balance}
+  if(amount>=0&&balance<0)
+   return{mode:'upi',signs:[-1,1],dateCount,dateIndex,narrLast:false}
+  return null}
+ if(typeof initialBalance!=='number'||!Number.isSafeInteger(initialBalance))initialBalance=undefined
+ let lay=null,opening=initialBalance,prev=initialBalance,pre=[]
  const rows=[];let pending=null,done=false
- const dateRe=/\b\d{1,2}[-/]\d{1,2}[-/]\d{2,4}\b|\b\d{1,2}[- ][a-z]{3,9}[- ]\d{2,4}\b/gi
- const cents=s=>Math.round(Number(s.replace(/[^\d.]/g,''))*100)
- const signed=(tok,val)=>/dr\b/i.test(tok)||/^\s*-/.test(tok)?-val:val
+ const dateRe=/\b\d{1,2}[-/]\d{1,2}[-/]\d{2,4}\b|\b\d{1,2}[- ][a-z]{3,9}[- ]\d{2,4}\b|\b\d{1,2} [a-z]{3,9},? \d{4}\b|\b[a-z]{3,9} \d{1,2},? \d{4}\b/gi
+ const cents=s=>{const v=Math.round(Number(String(s).replace(/[^\d.]/g,''))*100);if(!Number.isSafeInteger(v))throw Error('Amount out of range');return v}
+ const signed=(tok,val)=>/dr\.?\s*\)?$/i.test(String(tok).trim())||/^\s*[-−(]/.test(tok)?-val:val
+ const amountRe=/(?:^|\s)([+-]?)\s*(?:₹|rs\.?|inr)?\s*(\(?-?\d[\d,]*\.\d{2}\)?)(?:\s*\(?\s*(cr|dr)\b\.?\)?)?/gi
+ const amountsIn=line=>{
+  const dec=[...line.matchAll(amountRe)].map(m=>({tok:m[0],sign:m[1],num:m[2],flag:(m[3]||'').toLowerCase(),index:m.index+(m[0].length-m[0].trimStart().length),end:m.index+m[0].length}))
+  if(dec.length)return dec
+  // Whole-rupee rows (no paise): only trailing integer tokens count.
+  const toks=[...line.matchAll(/(?:^|\s)([+-]?)(?:₹|rs\.?)?\s*(-?\d[\d,]*)(?:\s*\(?\s*(cr|dr)\b\.?\))?(?=\s|$)/gi)]
+   .map(m=>({tok:m[0],sign:m[1],num:m[2]+'.00',flag:(m[3]||'').toLowerCase(),index:m.index+(m[0].length-m[0].trimStart().length),end:m.index+m[0].length}))
+  return toks.slice(-3)}
  const trailing=line=>{
-  const ms=[...line.matchAll(/-?\d[\d,]*\.\d{2}(?:\s*(?:cr|dr)\b)?/gi)]
-  if(!ms.length)return[]
+  const ms=amountsIn(line);if(!ms.length)return[]
   let i=ms.length-1
-  while(i>0&&/^\s*[-–—]?\s*$/.test(line.slice(ms[i-1].index+ms[i-1][0].length,ms[i].index)))i--
+  while(i>0&&/^[\s\-–—₹|.]*(?:\(?\s*(?:cr|dr|debit|credit|nil|n\/a)\b\.?\s*\)?)?[\s\-–—₹|.]*$/i.test(line.slice(ms[i-1].end,ms[i].index)))i--
   return ms.slice(i)}
  const clean=(text,dates)=>{
-  let n=text
-  for(let k=0;k<Math.max(1,dates);k++)n=n.replace(dateRe,' ')
-  n=n.replace(/^\s*\d{1,4}\s+/,' ').replace(/\s+/g,' ').replace(/^[-–—:\/ ]+|[-–— ]+$/g,'').trim()
-  if((kind==='icici'&&dates===2)||stripCheque)n=n.replace(/^(?:-|–|—|\d{4,6})\s+/,'').replace(/\s+(?:-|–|—|\d{4,6})$/,'').trim()
-  return n}
- const finish=(row,amounts,raw,lineNo)=>{
-  const balTok=amounts.at(-1)[0],bal=signed(balTok,cents(balTok))
-  let v
-  if(amounts.length>=3){
-   const [a,b]=amounts.slice(-3,-1).map(m=>cents(m[0]))
-   if(a&&b)throw Error('Both debit and credit amounts on one row')
-   v=signs[0]*a+signs[1]*b
+  let n=String(text||'')
+  for(let k=0;k<Math.max(1,dates||0);k++)n=n.replace(dateRe,' ')
+  n=n.replace(/\s+/g,' ').replace(/^[-–—:\/ ]+|[-–— ]+$/g,'').trim()
+  // Strip serial / branch / cheque / instrument placeholder tokens at edges.
+  for(let k=0;k<4;k++){
+   const before=n
+   n=n.replace(/^(?:-|–|—|\d{1,6}|[a-z]{1,3}\d{3,})\s+/i,'').replace(/\s+(?:-|–|—|\d{3,6}|(?:ref|inst|utr)[a-z0-9]{4,})$/i,'').trim()
+   if(n===before)break}
+  return n.replace(/\s+/g,' ').trim()}
+ const finish=(row,amounts,raw,lineNo,flagText='')=>{
+  const maxAmounts=lay.mode==='split'?3:lay.mode==='single'?2:1
+  if(amounts.length>maxAmounts)throw Error('Unexpected extra amount on row')
+  if(/^\d+$/.test(row.n))throw Error('Incomplete layout row (reference only)')
+  let v,bal
+  if(lay.mode==='upi'){
+   const a=amounts.at(-1),amt=cents(a.num)
+   const flag=a.flag||(raw.slice(raw.lastIndexOf(a.tok)+a.tok.length,amounts.length>1?raw.lastIndexOf(amounts.at(-1).tok):undefined).match(/\b(dr|cr|debit|credit)\b/i)?.[1]||'').toLowerCase().replace('debit','dr').replace('credit','cr')
+   if(a.sign==='-'||flag==='dr'||/^(?:paid|sent|money sent|debited)\b/i.test(row.n))v=-amt
+   else if(a.sign==='+'||flag==='cr'||/^(?:received|credited|refund)\b/i.test(row.n))v=amt
+   else throw Error('Direction unknown for UPI row (no sign, Dr/Cr or paid/received wording)')
   }else{
-   const tok=amounts[0][0],amt=cents(tok)
-   if(prev!==undefined){
-    v=bal-prev
-    if(Math.abs(v)!==amt)throw Error('Running balance mismatch: amount '+amt+' but balance moved '+v)
-   }else if(/\bdr\b/i.test(tok))v=-amt
-   else if(/\bcr\b/i.test(tok))v=amt
-   else if(/\b(?:salary|refund|received|credit|deposit|interest credit)\b/i.test(row.n))v=amt
-   else if(/\b(?:paid|debit|withdrawal|charges?|fee|emi|purchase)\b/i.test(row.n))v=-amt
-   else throw Error('Direction unknown for first row (no opening balance)')
+   const balA=amounts.at(-1);bal=(balA.flag==='dr'||balA.num.startsWith('-')||balA.num.startsWith('(')||/-\d/.test(balA.tok))?-cents(balA.num):cents(balA.num)
+   if(lay.mode==='split'&&amounts.length>=3){
+    const [a,b]=amounts.slice(-3,-1).map(m=>cents(m.num))
+    if(a&&b)throw Error('Both debit and credit amounts on one row')
+    v=lay.signs[0]*a+lay.signs[1]*b
+   }else{
+    const a=amounts[0],amt=cents(a.num)
+    const flag=a.flag||(raw.slice(raw.lastIndexOf(a.tok)+a.tok.length,amounts.length>1?raw.lastIndexOf(amounts.at(-1).tok):undefined).match(/\b(dr|cr|debit|credit)\b/i)?.[1]||'').toLowerCase().replace('debit','dr').replace('credit','cr')
+    if(prev!==undefined){
+     v=bal-prev
+     if(Math.abs(v)!==amt)throw Error('Running balance mismatch: amount '+amt+' but balance moved '+v)
+     if(flag==='dr'&&v>0||flag==='cr'&&v<0||/[-]\d/.test(a.tok)&&v>0||/[+]\d/.test(a.tok)&&v<0)
+      throw Error('Dr/Cr flag contradicts running balance')
+    }else if(flag==='dr'||/-\d/.test(a.tok))v=-amt
+    else if(flag==='cr'||/[+]\d/.test(a.tok))v=amt
+    else if(/\b(?:salary|refund|received|credit|deposit|interest credit)\b/i.test(row.n))v=amt
+    else if(/\b(?:paid|debit|withdrawal|charges?|fee|emi|purchase)\b/i.test(row.n))v=-amt
+    else throw Error('Direction unknown for first row (no opening balance)')
+   }
+   if(prev!==undefined&&prev+v!==bal)throw Error('Running balance mismatch on '+row.d)
   }
   if(!v||!row.n||!row.d)throw Error('Incomplete layout row')
-  if(prev!==undefined&&prev+v!==bal)throw Error('Running balance mismatch on '+row.d)
   const ref=extractRef(row.n+' '+raw)
-  rows.push({sourceRow:{page,line:lineNo,raw},d:row.d,n:row.n,v,bal,...(ref?{ref}:{})})
-  prev=bal}
+  rows.push({sourceRow:{page,line:lineNo,raw},d:row.d,n:row.n,v,...(bal!==undefined?{bal}:{}),...(ref?{ref}:{})})
+  if(bal!==undefined)prev=bal}
+ const openRe=/(?:opening balance|balance b\/?f|brought forward|^b\/?f\b)(?:\s+as on\s+\d{1,2}[-/]\d{1,2}[-/]\d{2,4})?[^-\d]*(-?[\d,]+\.\d{2})\s*\(?\s*(cr|dr)?/i
  for(const [i,rawLine] of lines.entries()){
+  if(typeof rawLine!=='string')continue
   const line=String(rawLine).replace(/\s+/g,' ').trim()
   if(!line)continue
-  if(!kind){
-   const hit=heads.find(h=>h[1].test(line))
-   if(hit){[,kind]=[0,hit[0]];signs=hit[2];dateCount=hit[3];dateIndex=hit[4]||0;stripCheque=!!hit[5];continue}
-   const open=line.match(/(?:opening balance|balance b\/?f|brought forward)[^-\d]*(-?[\d,]+\.\d{2})\s*(cr|dr)?/i)
+  if(line.length>5000)throw Error('Statement row too long to verify safely')
+  if(!lay){
+   const hit=detect(line)||(/\bdate\b/i.test(line)&&lines[i+1]?detect(line+' '+String(lines[i+1])):null)
+   if(hit){lay=hit;continue}
+   const open=line.match(openRe)
    if(open&&opening===undefined){opening=signed(open[1]+(open[2]||''),cents(open[1]));prev=opening}
    continue}
-  if(done)continue
-  if(heads.some(h=>h[1].test(line)))continue
-  const open=line.match(/^(?:opening balance|balance b\/?f|brought forward)\b[^-\d]*(-?[\d,]+\.\d{2})\s*(cr|dr)?/i)
-  if(open&&!rows.length&&!pending){opening=signed(open[1]+(open[2]||''),cents(open[1]));prev=opening;continue}
-  if(/^(?:total|statement summary|summary|end of statement|this is a computer|computer generated|generated on|registered office|page \d)/i.test(line)){done=true;continue}
-  const close=line.match(/^closing balance\b[^-\d]*(-?[\d,]+\.\d{2})\s*(cr|dr)?/i)
-  if(close){if(rows.length&&signed(close[1]+(close[2]||''),cents(close[1]))!==prev)throw Error('Closing balance mismatch');done=true;continue}
+  if(done){
+   if(/\b\d{1,2}[-/]\d{1,2}[-/]\d{2,4}\b/.test(line)&&amountsIn(line).length>=2)
+    throw Error('Transaction rows after statement footer')
+   continue}
+  if(detect(line)&&!/^\d/.test(line))continue
+  const open=line.match(openRe)
+  if(open&&!/^\d/.test(line)){if(!rows.length&&!pending){opening=signed(open[1]+(open[2]||''),cents(open[1]));prev=opening}continue}
+  if(/^(?:page total|sub[ -]?total|statement total)\b/i.test(line))continue
+  if(/^page \d+(?: of \d+)?$/i.test(line))continue
+  if(/^(?:grand total|total|statement summary|summary|end of statement|this is a computer|computer generated|generated on|registered office|abbreviations)\b/i.test(line)){done=true;continue}
+  const close=line.match(/^closing balance\b(?:\s+as on\s+\d{1,2}[-/]\d{1,2}[-/]\d{2,4})?[^-\d]*(-?[\d,]+\.\d{2})\s*\(?\s*(cr|dr)?/i)
+  if(close){if(rows.length&&prev!==undefined&&signed(close[1]+(close[2]||''),cents(close[1]))!==prev)throw Error('Closing balance mismatch');done=true;continue}
   const dates=[...line.matchAll(dateRe)]
-  const startsRow=dates.length>dateIndex&&dates[0].index<=6
-  const amounts=trailing(line)
-  if(pending&&amounts.length>=2){
-   pending.n=clean(pending.n+' '+line.slice(0,amounts[0].index),0)
-   finish(pending,amounts,pending.raw+'\n'+line,pending.lineNo);pending=null;continue}
+  const startsRow=dates.length>lay.dateIndex&&dates[0].index<=8
+  const all=amountsIn(line),trail=trailing(line)
+  const need=lay.mode==='upi'?1:2
+  if(pending&&trail.length>=need&&!startsRow){
+   pending.n=clean(pending.n+' '+line.slice(0,trail[0].index),0)
+   finish(pending,trail,pending.raw+'\n'+line,pending.lineNo,line);pending=null;continue}
   if(startsRow){
    if(pending)throw Error('Row without amounts before next dated row')
-   const d=normalize(dates[dateIndex][0],false)
-   if(!d)throw Error('Unparseable date '+dates[dateIndex][0])
-   const head=amounts.length>=2?line.slice(0,amounts[0].index):line
-   const row={d,n:clean(head,dateCount)}
-   if(amounts.length>=2)finish(row,amounts,line,i+1)
+   const d=normalize(dates[lay.dateIndex][0],false)
+   if(!d)throw Error('Unparseable date '+dates[lay.dateIndex][0])
+   let amounts,narrText,flagText=line
+   if(lay.narrLast&&all.length>=need){
+    amounts=all.slice(0,lay.mode==='split'?Math.min(3,all.length):2)
+    // Narration-last: text after balance amount, minus alpha/cheque tokens.
+    narrText=line.slice(amounts.at(-1).end)
+    if(clean(narrText,0).length<2)narrText=line.slice(0,amounts[0].index)
+   }else{
+    amounts=trail
+    narrText=amounts.length>=need?line.slice(0,amounts[0].index):line
+   }
+   if(!lay.narrLast&&amounts.length>=need&&[...narrText.matchAll(amountRe)].length)
+    throw Error('Unexpected extra amount in narration')
+   const row={d,n:clean((pre.length?pre.join(' ')+' ':'')+narrText,lay.dateCount)};pre=[]
+   if(amounts.length>=need)finish(row,amounts,line,i+1,flagText)
    else pending={...row,raw:line,lineNo:i+1}
    continue}
   if(/^(?:account|a\/c|customer|branch|ifsc|micr|address|phone|email|nominee|joint holder|statement period|period)\b/i.test(line))continue
   if(pending){pending.n=clean(pending.n+' '+line,0);pending.raw+='\n'+line;continue}
-  if(rows.length&&amounts.length<2){
-   const last=rows.at(-1)
-   last.n=clean(last.n+' '+line,0);last.sourceRow.raw+='\n'+line;continue}
-  if(amounts.length>=2)throw Error('Amount row without a date: '+line.slice(0,80))
+  if(trail.length<need){
+   const next=lines.slice(i+1).find(x=>typeof x==='string'&&x.trim())
+   const nextDates=next?[...String(next).matchAll(dateRe)]:[]
+   const nextAmounts=next?trailing(String(next)):[]
+   const nextNarr=next&&nextAmounts.length?clean(String(next).slice(0,nextAmounts[0].index),lay.dateCount):''
+   if(nextDates.length&&nextDates[0].index<=8&&nextNarr.split(/\s+/).filter(Boolean).length<=2){pre.push(line);continue}
+   if(rows.length){const last=rows.at(-1);last.n=clean(last.n+' '+line,0);last.sourceRow.raw+='\n'+line;continue}
+   pre.push(line);continue}
+  if(trail.length>=need)throw Error('Amount row without a date: '+line.slice(0,80))
  }
- if(!kind)return null
+ if(!lay)return null
  if(pending)throw Error('Last row has no amounts')
  if(!rows.length){
-  if(initialBalance!==undefined)return{rows,opening,kind}
+  if(initialBalance!==undefined)return{rows,opening,kind:lay.mode}
   throw Error('Layout header found but no transaction rows')}
- return{rows,opening,kind}
+ return{rows,opening,kind:lay.mode}
 }
 
 // OCR fallback for scanned / image-only PDFs. Runs only when embedded-text
