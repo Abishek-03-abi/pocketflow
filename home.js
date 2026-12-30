@@ -103,26 +103,87 @@ function drawHome(){
 }
 $('quickAsk').onclick=()=>{
  const area=popup('Ask Pocket')
- add(area,'p','Search the selected period by person, merchant or category. Answers use local transaction rules.')
- let form=add(area,'form','','row'),input=add(form,'input','');input.placeholder='How much did I spend on dining?'
+ add(area,'p','Ask by voice or type. Totals use the selected period and exclude marked transfers.')
+ const bar=add(area,'div','','voiceBar')
+ const mic=add(bar,'button','','voiceMic');mic.type='button';mic.setAttribute('aria-label','Speak a command')
+ mic.innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>'
+ const lang=add(bar,'select','','voiceLang');lang.setAttribute('aria-label','Voice language')
+ lang.innerHTML='<option value="en-IN">English (India)</option><option value="ta-IN">Tamil</option>'
+ const status=add(area,'p','','voiceStatus');status.setAttribute('role','status')
+ let form=add(area,'form','','voiceForm'),input=add(form,'input','')
+ input.placeholder='Travel and dining evlo?';input.setAttribute('aria-label','Ask Pocket command')
  add(form,'button','Ask','main')
- const chips=add(area,'div','','pills'),answer=add(area,'div','')
+ const chips=add(area,'div','','pills'),answer=add(area,'div','','voiceAnswer')
+ add(area,'small','Voice uses your browser speech recognition (English/Tamil if supported); depending on the browser, audio may be processed by its speech service. No TinyASR model is bundled — it is too heavy for this web app with no guaranteed download source — so typing always works and stays on this device.')
+ function line(label,value){const r=add(answer,'div','','voiceRow');add(r,'span',label);add(r,'b',money(value))}
  function ask(){
- answer.replaceChildren()
- let q=input.value.trim().toLowerCase().replace(/[?!.]+$/,'').replace(/^(how much (did i |have i )?(spend|spent|pay|paid|send|sent|receive|received)( on| to| from)?|show me|show)\s*/,'').trim()
- const rows=view.filter(t=>!excluded(t)),sent=rows.filter(t=>t.v<0)
- if(q==='largest payment'){
- const t=sent.slice().sort((a,b)=>a.v-b.v)[0]
- add(answer,'p',t?t.n+' · '+money(-t.v)+' · '+t.d:'No payments');return
- }
- const matches=q==='total spending'?sent:q==='money in'?rows.filter(t=>t.v>0):q?rows.filter(t=>[t.n,t.c,profileRecipient(t.n).label].some(x=>x.toLowerCase().includes(q))):[]
- if(!matches.length){add(answer,'p','No matches. Try a name or category.');return}
- const {income,spent}=homeTotals(matches)
- add(answer,'strong',matches.length+' matches · Sent '+money(spent)+' · Received '+money(income))
- for(const t of matches)add(answer,'p',t.d+' · '+t.n+' · '+money(t.v))
+  answer.replaceChildren()
+  const cmd=parseVoiceCommand(input.value,names)
+  const rows=(view||[]).filter(t=>!excluded(t))
+  if(cmd.type==='empty'){add(answer,'p','Try “travel and dining”, “total expense”, or “Milano is Dining”.');return}
+  if(cmd.type==='correction-needs-name'){add(answer,'p','Which payment? Say the name too — for example, “Milano is Dining”.');return}
+  if(cmd.type==='correction'){
+   const all=books.flatMap(b=>b.rows).filter(t=>t.v<0&&!excluded(t))
+   const q=cmd.target.toLowerCase()
+   let hits=all.filter(t=>recipient(t.n).label.toLowerCase()===q||recipient(t.n).key===q)
+   if(!hits.length)hits=all.filter(t=>recipient(t.n).label.toLowerCase().includes(q)||t.n.toLowerCase().includes(q))
+   if(!hits.length){add(answer,'p','No payment matching “'+cmd.target+'” found. Check the name and try again.');return}
+   const keys=[...new Set(hits.map(t=>recipient(t.n).key))]
+   const targets=all.filter(t=>keys.includes(recipient(t.n).key))
+   const previous=targets.map(t=>[t,t.c,t.manualCategory,t.before]),oldRules=localRules.slice()
+   undoEdit=()=>{for(const [t,c,m,b] of previous){t.c=c;t.manualCategory=m;t.before=b}
+    localRules=oldRules;try{localStorage.setItem('pf.rules.v1',JSON.stringify(localRules))}catch{}}
+   $('undoCat').hidden=false
+   for(const t of targets){t.c=cmd.category;t.manualCategory=true;delete t.before}
+   localRules=localRules.filter(r=>!keys.includes(r.key))
+   for(const key of keys)localRules.push({key,category:cmd.category})
+   try{localStorage.setItem('pf.rules.v1',JSON.stringify(localRules))}catch{}
+   dirty();render()
+   add(answer,'strong','Done · '+targets.length+' payment'+(targets.length===1?'':'s')+' moved to '+cmd.category)
+   add(answer,'p','Remembered on this device for future imports. Undo is available above the dashboard.')
+   return
+  }
+  if(cmd.type==='categories'){
+   const result=voiceTotals(rows,cmd.categories)
+   for(const part of result.parts)line(part.category+' · '+part.count+' payment'+(part.count===1?'':'s'),part.total)
+   if(result.parts.length>1)line('Combined total',result.total)
+   return
+  }
+  if(cmd.type==='expense'){line('Total expense',voiceTotals(rows,[]).expense);return}
+  if(cmd.type==='income'){line('Total income',voiceTotals(rows,[]).income);return}
+  if(cmd.type==='largest'){
+   const t=rows.filter(x=>x.v<0).slice().sort((a,b)=>a.v-b.v)[0]
+   add(answer,'p',t?t.n+' · '+money(-t.v)+' · '+t.d:'No payments');return
+  }
+  const matches=rows.filter(t=>[t.n,t.c,profileRecipient(t.n).label].some(x=>x.toLowerCase().includes(cmd.query)))
+  if(!matches.length){add(answer,'p','No matches. Try a name or category.');return}
+  const totals=homeTotals(matches)
+  add(answer,'strong',matches.length+' matches · Sent '+money(totals.spent)+' · Received '+money(totals.income))
+  for(const t of matches.slice(0,30))add(answer,'p',t.d+' · '+t.n+' · '+money(t.v))
+  if(matches.length>30)add(answer,'small','Showing first 30 of '+matches.length+' matches.')
  }
  form.onsubmit=e=>{e.preventDefault();ask()}
- for(const q of ['Total spending','Money in','Largest payment','Dining'])add(chips,'button',q).onclick=()=>{input.value=q;ask()}
+ for(const q of ['Travel and dining','Total expense','Total income','Dining'])
+  add(chips,'button',q).onclick=()=>{input.value=q;ask()}
+ const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition
+ if(!Recognition){
+  mic.disabled=true;status.textContent='Voice is not supported in this browser — type your command instead.'
+ }else{
+  let rec=null,listening=false
+  mic.onclick=()=>{
+   if(listening){rec?.stop();return}
+   rec=new Recognition();rec.lang=lang.value;rec.interimResults=true;rec.maxAlternatives=1
+   rec.onstart=()=>{listening=true;mic.classList.add('listening');mic.setAttribute('aria-label','Stop listening');status.textContent='Listening… speak now'}
+   rec.onresult=e=>{
+    let text='';for(const r of e.results)text+=r[0].transcript
+    input.value=text
+    if(e.results[e.results.length-1].isFinal)ask()
+   }
+   rec.onerror=e=>{status.textContent=e.error==='not-allowed'?'Microphone permission was denied — type instead.':'Voice did not catch that — try again or type.'}
+   rec.onend=()=>{listening=false;mic.classList.remove('listening');mic.setAttribute('aria-label','Speak a command');if(status.textContent.startsWith('Listening'))status.textContent=''}
+   try{rec.start()}catch{status.textContent='Voice could not start — type instead.'}
+  }
+ }
  input.focus()
 }
 $('firstName').value=nickname

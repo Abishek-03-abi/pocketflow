@@ -101,7 +101,7 @@ footer a{display:inline-block;padding:12px 8px;min-height:44px}
 summary{min-height:44px;display:flex;align-items:center}
 #svGrid button[aria-pressed=true] span{text-decoration:line-through!important}
 dialog{padding-bottom:90px}
-}@media(max-width:740px){#openSavings{margin-bottom:12px!important}#samplePF,#openSavings,.start button{margin-bottom:12px}}</style><link rel="stylesheet" href="home.css?v=73"><link rel="stylesheet" href="wealth.css?v=73">
+}@media(max-width:740px){#openSavings{margin-bottom:12px!important}#samplePF,#openSavings,.start button{margin-bottom:12px}}</style><link rel="stylesheet" href="home.css?v=74"><link rel="stylesheet" href="wealth.css?v=74">
 <header><button id=homeLogo aria-label="Pocketflow home" style="border:0;background:none;padding:4px"><strong><svg width="34" height="34" viewBox="0 0 34 34"><rect width="34" height="34" rx="11" fill="#6544ea"/><path d="M8 20V14M14 25V9M20 22V12M26 18V16" stroke="white" stroke-width="3.5" stroke-linecap="round"/></svg>Pocketflow</strong></button><div class=tools><button id=filesTab hidden>Files</button><button class=main onclick="openImport()">＋ Import</button></div></header>
 <div id=exceptions role=alert></div>
 <div class=saveBar><strong id=saveState role=status></strong>
@@ -135,12 +135,12 @@ dialog{padding-bottom:90px}
 <section id=activity><div class=row><h2>Transactions</h2><small id=count></small></div><div class=filters><input type=search id=query placeholder="Search description"><select id=filter aria-label="Category"></select></div><div id=rows></div></section>
 </div></main><footer><nav class=footLinks><a href="privacy.html" target="_blank" rel="noopener">Privacy &amp; storage ↗</a><a href="flow.html" target="_blank" rel="noopener">How imports work ↗</a></nav><small>Spending excludes transfers. Statement totals include them. Currency changes the label only.<br>Refresh clears this session. Saved workspaces and people stay in this browser.</small><div class=footBtns><button id=restoreNow>Restore backup</button><button id=erasePF>Clear my data</button></div></footer>
 <dialog id=stockPicker aria-labelledby=pickTitle><form method=dialog><div class=row><strong id=pickTitle></strong><button>Cancel</button></div></form><p id=pickInfo></p><div id=pickList></div></dialog><dialog id=locker aria-labelledby=lockTitle><form method=dialog><div class=row><strong id=lockTitle></strong><button>Close</button></div></form><p id=lockCopy></p><input type=password id=secret placeholder="Workspace password" aria-label="Workspace password"><input type=password id=repeat placeholder="Repeat password" aria-label="Repeat password"><p role=status id=feedback></p><button class=main id=proceed>Continue</button></dialog>
-<dialog id=goalBox><form method=dialog><div class=row><strong>Monthly spending limit</strong><button>Close</button></div></form><p>Compare each month’s imported expenses with this limit. It does not set aside money or change purchase savings. Save in Files to keep your limit.</p><input id=limitInput type=number required min=0.01 step=0.01 placeholder="Amount" aria-label="Monthly spending limit"><button id=applyLimit class=main>Apply</button><button id=zeroLimit>Remove</button></dialog><dialog id=pocket><form method=dialog class=row><strong id=popupTitle></strong><button>Close</button></form><div id=answers></div></dialog><dialog id=box aria-label="Import and reconcile"><form method=dialog><div class=row><b>Import statements · v73</b><button class=closeX aria-label="Close import">×</button></div></form><ol class=steps><li>Select files</li><li>Review failures and overlaps</li><li>Compare totals</li><li>Add and explore</li></ol>
+<dialog id=goalBox><form method=dialog><div class=row><strong>Monthly spending limit</strong><button>Close</button></div></form><p>Compare each month’s imported expenses with this limit. It does not set aside money or change purchase savings. Save in Files to keep your limit.</p><input id=limitInput type=number required min=0.01 step=0.01 placeholder="Amount" aria-label="Monthly spending limit"><button id=applyLimit class=main>Apply</button><button id=zeroLimit>Remove</button></dialog><dialog id=pocket><form method=dialog class=row><strong id=popupTitle></strong><button>Close</button></form><div id=answers></div></dialog><dialog id=box aria-label="Import and reconcile"><form method=dialog><div class=row><b>Import statements · v74</b><button class=closeX aria-label="Close import">×</button></div></form><ol class=steps><li>Select files</li><li>Review failures and overlaps</li><li>Compare totals</li><li>Add and explore</li></ol>
 <div class=importOpts><label>Date order<select id=order aria-label="Date order"><option>Day / month / year</option><option>Month / day / year</option></select></label><label>Statement currency<select id=batchUnit></select></label></div>
 <label class=checkRow><input id=unitCheck type=checkbox><span>All files use this currency. No exchange conversion.</span></label>
 <details class=formatHelp><summary>Format details</summary><p>Use a bank PDF with selectable text and decimal amounts. Scanned/image PDFs fall back to on-device OCR (engine downloads once; results are unverified, check every row). For hourly charts, include a Time column as text in HH:mm format. Two-digit years use 2000–2099. For CSV and Excel, use Date, Description and Amount (explicit − for spending and + for receipts, or a DR/CR column), or separate Debit and Credit columns. Use a dot for decimals. Choose several statements in one currency. Imports add to this tab. Use one password per batch. YYYY-MM-DD works with either date setting. Files are processed locally. Check the suggested categories and totals against your statement.</p></details>
 <input aria-label="Statement files" type=file id=file multiple accept=".xlsx,.pdf,application/pdf,.csv,text/csv"><div id=pwWrap hidden><p class=trust><b>PDF password only</b> · Used to open your document in this browser. Pocketflow does not upload the PDF or save its password. Never enter a bank login, PIN or OTP. <a target="_blank" rel=noopener href="privacy.html">How storage works</a></p><p><input type=password autocomplete=off id=pw aria-label="PDF password" placeholder="PDF password (if required)"></p></div><div id=review style="overflow-wrap:anywhere"></div><p id=msg role=alert></p><button class=main id=go>Review files</button></dialog>
-<script src="payees.js?v=73"></script><script>
+<script src="payees.js?v=74"></script><script>
 const $=id=>document.getElementById(id),rules={
 Housing:/\brent\b|mortgage|housing/i,Groceries:/jiomart|more supermarket|big basket|grocery|groceries|supermarket|zepto|instamart|dmart|reliance fresh|\baldi\b|tesco|bigbasket|blinkit|walmart/i,Dining:/\b(?:dosa|idli|tiffins?|dhaba|meals?|mess|biryani|chaayos|haldirams|chai|tea|restaurants?|cafe|cafes|cafeteria|bakery|bakeries|bakers|foods?|kitchens?|pizzeria|pizza|burgers?|canteen|eatery|eateries|grills?|sweets|juices?|coffee|snacks?|casual|dining|bistro|diner|trattoria|kebab|shawarma|momos?|catering|caterers|confectionery|desserts?|gelato|kulfi|chaat|milano|italiano|italia|casu\w*|restau\w*|cafeter\w*|tiffi\w*|birya\w*|pizzer\w*|burge\w*|cantee\w*|eater\w*|coffe\w*|baker\b|kitch\b|bhavan|subway|barbeque|a2b|haldiram\w*)\b|\bsweet\s+(?:house|shop|stall|corner)\b|(?:tea|coffee)\s+house\b|\bhouse\s+of(?:\s*(?:$|\/)|\s+(?:food|taste|flavou?rs?|spices?|biryani|dosa|tea|coffee)\b)|(?:^|[\/\s])(?:shree|shri|sri)\s+[a-z]{1,2}(?:\s*$|[\/])|domino|mcdonald|kfc|swiggy|zomato|starbucks|\beats\b/i,Shopping:/ajio|meesho|decathlon|zudio|nykaa|amazon(?!\s*pay)|flipkart|target|myntra|ikea/i,Transport:/fuel|petrol|taxi|transit/i,Bills:/airtel|\bjio\b|bsnl|fibernet|tangedco|jio recharge|vodafone|electric|utilities|water bill|internet|telecom|utility|broadband/i,Entertainment:/pvr|inox|bookmyshow|hotstar|spotify|netflix|cinema|disney/i,Health:/apollo meds|pharmeasy|1mg\b|medplus|pharmacy|hospital|clinic/i,Gaming:/steamgames|\bsteam\b|xbox|playstation|gamepass|gaming|\bgames\b|arcade|bowling|valorant|battlegrounds/i,Education:/tuition|university|udemy|coursera|school fees/i,'Hotel & stays':/agoda|booking\.com|airbnb|\boyo\b|treebo|fabhotels|\bdistrict\b|\bhotels?\b|\bhote\b|\blodg\w*\b|\binn\b|\bsuites?\b|room[\s._/-]*(?:booking|rent|charge)|\blodging\b|\bresor\w*\b|\bhomesta\w*\b|home stay|hostel|zostel|fabhotel|marriott|hilton|hyatt|radisson|lemon tree|taj|itc/i,Travel:/cleartrip|yatra\.com|namma yatri|i?xigo|abhi?[\s.-]*b[ua]s|abibas|redbus|rapido|irctc|indigo|(?:^|[^a-z])uber|lyft|metro|\brail(?:way)?\b|taxi|transit|makemytrip|goibibo|\bola(?:cabs)?\b/i,People:{test:likelyPerson},Other:/^$/}
 const colors=['#7955f4','#45c9ac','#ffac66','#76a8ff','#ef80ac','#e3ce59','#a687cb','#439dba','#d45a80','#378986','#d68953','#488577','#aba9bb','#5b8c5a'],names=Object.keys(rules),opts=a=>a.map(x=>'<option>'+x+'</option>').join('')
@@ -236,12 +236,12 @@ $('count').textContent=a.length+' matches';$('rows').replaceChildren()
 for(let x of a){let r=document.createElement('div');r.className='tx';r.innerHTML='<div><strong></strong><small>'+x.d+'</small></div><select aria-label="Change category">'+opts([...(x.v>0?['Credit']:names),'Transfer','Own account'])+'</select><b>'+money(x.v)+'</b>';r.querySelector('strong').textContent=x.n;r.querySelector('small').textContent=x.d+' · '+(x.file||'');let t=r.querySelector('select');t.value=x.c;t.onchange=()=>{rememberCategory([x]);if(t.value==='Own account')mark([x],true);else{x.c=t.value;x.manualCategory=true;delete x.before}render()};correction(r.firstChild,x);$('rows').append(r)}}
 let verified=null,sourceName=''
 </script>
-<script src="table.js?v=73"></script><script src="excel.js?v=73"></script><script src="analytics.js?v=73"></script><script src="accounts.js?v=73"></script><script src="invest.js?v=73"></script>
-<script src="workspace.js?v=73"></script>
+<script src="table.js?v=74"></script><script src="excel.js?v=74"></script><script src="analytics.js?v=74"></script><script src="accounts.js?v=74"></script><script src="invest.js?v=74"></script>
+<script src="workspace.js?v=74"></script>
 
-<script src="studio.js?v=73"></script>
+<script src="studio.js?v=74"></script>
 
-<script src="integrity.js?v=73"></script><script src="home.js?v=73"></script>
+<script src="integrity.js?v=74"></script><script src="voice.js?v=74"></script><script src="home.js?v=74"></script>
 
 <style>
 #wallet{background:linear-gradient(125deg,#211d44,#5037a5)}
@@ -296,7 +296,7 @@ html{scroll-padding-bottom:110px}body{padding-bottom:calc(120px + env(safe-area-
 #box #go{position:sticky;bottom:0;max-width:100%;white-space:normal}
 #progressText{font-size:19px}
 </style>
-<link rel=stylesheet href="saving.css?v=73">
+<link rel=stylesheet href="saving.css?v=74">
 <section id=saving hidden aria-label="Savings calendar">
 <div class=svHead svTop><button id=svExit>← Back</button><div><small>DAILY SAVINGS</small><h2 id=svTitle>My savings goal</h2></div><button id=svEdit>Edit goal</button></div>
 <div class=svHead id=goalSwitch><select id=svPick aria-label="Switch savings goal"></select><button class=main id=svNew>+ New goal</button></div><form id=svForm hidden>
@@ -324,7 +324,7 @@ html{scroll-padding-bottom:110px}body{padding-bottom:calc(120px + env(safe-area-
 </div></div>
 <p id=svStorage></p><div class=svDanger><button id=svClear>Reset progress</button><button id=svForget>Delete local goal</button></div>
 </section>
-<script src="saving.js?v=73"></script>
+<script src="saving.js?v=74"></script>
 <script>
 $('homeLogo').onclick=()=>{try{window.hideSavings()}catch{};if(typeof books!=='undefined'&&books.length){$('start').hidden=true;$('dashboard').hidden=false;if(typeof tab==='function')tab(false)}else{$('dashboard').hidden=true;$('start').hidden=false}window.scrollTo(0,0)}
 $('samplePF').onclick=()=>{
@@ -353,7 +353,7 @@ $('erasePF').onclick=()=>{
  }catch{alert('Could not finish clearing storage. Check browser permissions.')}
 }
 </script><script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})</script>
-<style id=v73>
+<style id=v74>
 :root{--ink:#211d42;--mut:#5b5875;--line:#e6e3f2;--pri:#6544ea;--priD:#352579;--soft:#f4f2fb;--ok:#0b7a5c;--bad:#b03443}
 *{box-sizing:border-box}
 :focus-visible{outline:3px solid #8b6ff0!important;outline-offset:2px;box-shadow:none!important}
@@ -651,6 +651,25 @@ footer{margin-top:12px;padding:12px 4px 16px}
 #studio .fullField>label,#studio .fullField input,#studio .fullField select{width:100%;min-width:0;max-width:100%;box-sizing:border-box}
 #studio .wheel{-webkit-mask:none!important;mask:none!important;background-color:transparent!important;background-repeat:no-repeat!important}
 @media(max-width:380px){#studio .workgrid>div:first-child>div.customRange{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* v74 voice assistant */
+.voiceBar{display:flex;align-items:center;gap:12px;margin:14px 0 4px}
+.voiceMic{width:56px;height:56px;min-height:56px;flex:none;display:grid;place-items:center;border-radius:50%;border:0;background:var(--pri);color:#fff;padding:0}
+.voiceMic:hover{background:#5035bc}
+.voiceMic.listening{background:#b03443;box-shadow:0 0 0 6px #f6d7db}
+.voiceMic:disabled{background:#c9c4de;color:#fff}
+.voiceLang{flex:1;min-width:0;min-height:48px}
+.voiceStatus{min-height:22px;margin:6px 0;color:var(--mut)}
+.voiceForm{display:flex;gap:10px;margin:8px 0 12px}
+.voiceForm input{flex:1;min-width:0;min-height:48px}
+.voiceForm button{min-height:48px;flex:none}
+.voiceAnswer{margin:12px 0}
+.voiceRow{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 2px;border-top:1px solid var(--line)}
+.voiceRow b{flex:none;font-variant-numeric:tabular-nums}
+.voiceRow:last-child{border-bottom:1px solid var(--line)}
+#pocket .pills{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+#pocket .pills button{border-radius:20px;padding:9px 14px;background:var(--soft);color:var(--priD);border:1px solid var(--line)}
+@media(max-width:480px){.voiceForm{flex-direction:column}.voiceForm button{width:100%}}
 </style>
 <script>
 function openImport(){$('box').classList.remove('sampleMode');$('pwWrap').hidden=true;$('box').showModal();$('box').scrollTop=0}
