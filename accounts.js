@@ -50,7 +50,7 @@ async function extract(f,mapping){
  let suffix=1
  while([...books,...(batch||[])].some(b=>b.name===name))name=f.name+' ('+(++suffix)+')'
  if(/\.pdf$/i.test(f.name.trim())||f.type==='application/pdf'||new TextDecoder().decode(bytes.slice(0,5))==='%PDF-'){
- let {read}=await import('./statement.mjs?v=71').catch(()=>{throw Error('PDF reader failed to load. Save your workspace and reload Pocketflow.')})
+ let {read}=await import('./statement.mjs?v=72').catch(()=>{throw Error('PDF reader failed to load. Save your workspace and reload Pocketflow.')})
  let result=await read(new Uint8Array(bytes),$('order').selectedIndex,$('pw').value,m=>$('msg').textContent=m)
  ;({method,summary,skipped,empty}=result)
  rows=result.rows.map(t=>({...t,...item(t.d,t.n,t.v),time:t.time,ref:t.ref}))

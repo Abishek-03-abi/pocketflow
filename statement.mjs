@@ -177,7 +177,7 @@ export function parseLayoutText(lines,initialBalance,page=1,state){
   if(!Number.isFinite(x)||!sign||samples.length>=400)return
   if(!samples.some(sm=>sm.sign===sign&&Math.abs(sm.x-x)<2))samples.push({x,sign})
   const f=state?.first||localFirst
-  if(f&&!f.colSign)f.colSign=signFromX(f.colX,lay?.cols||state?.cols)||signFromSamples(f.colX)}
+  if(f&&!f.colSign){const cs=signFromX(f.colX,lay?.cols||state?.cols)||signFromSamples(f.colX);if(cs)f.colSign=f.neg?-cs:cs}}
  const amountRightEdges=(cells,amounts)=>{
   if(!cells?.length)return amounts.map(()=>null)
   let pos=0;const spans=[]
@@ -186,6 +186,12 @@ export function parseLayoutText(lines,initialBalance,page=1,state){
    return sp.x+sp.w*(sp.len?Math.min(1,Math.max(0,(i-sp.start)/sp.len)):0)}
   return amounts.map(a=>xAt(a.end))}
  let localFirst=state?.first||null
+ // Summary debit/credit totals may be sign-based, or column-based with
+ // reversal rows (negative amount in the withdrawal/deposit column) netted
+ // into their column: then both sign-based sums exceed the summary totals
+ // by the same reversal amount. Either scheme reconciles; anything else
+ // is a genuine mismatch.
+ const totalsOk=(dr,cr,totals)=>{const netted=dr-totals[0];return netted>=0&&cr-totals[1]===netted}
  const resolveFirst=(open,totals)=>{
   const f=state?.first||localFirst;if(!f)return true
   let v=null
@@ -193,13 +199,17 @@ export function parseLayoutText(lines,initialBalance,page=1,state){
   else if(totals){
    const dr=state?(state.dr||0):rows.reduce((n,t)=>n-Math.min(0,t.v),0)
    const cr=state?(state.cr||0):rows.reduce((n,t)=>n+Math.max(0,t.v),0)
-   if(dr+f.amt===totals[0]&&cr===totals[1])v=-f.amt
-   else if(cr+f.amt===totals[1]&&dr===totals[0])v=f.amt}
+   const fits=cand=>totalsOk(dr-Math.min(0,cand),cr+Math.max(0,cand),totals)
+   const exact=cand=>dr-Math.min(0,cand)===totals[0]&&cr+Math.max(0,cand)===totals[1]
+   if(exact(-f.amt))v=-f.amt
+   else if(exact(f.amt))v=f.amt
+   else if(fits(-f.amt)&&!fits(f.amt))v=-f.amt
+   else if(fits(f.amt)&&!fits(-f.amt))v=f.amt}
   if(v===null||!v)return false
   if(totals){
    const dr=state?(state.dr||0):rows.reduce((n,t)=>n-Math.min(0,t.v),0)
    const cr=state?(state.cr||0):rows.reduce((n,t)=>n+Math.max(0,t.v),0)
-   if(dr-Math.min(0,v)!==totals[0]||cr+Math.max(0,v)!==totals[1])return false}
+   if(!totalsOk(dr-Math.min(0,v),cr+Math.max(0,v),totals))return false}
   const ref=extractRef(f.row.n+' '+f.raw)
   const doneRow={sourceRow:{page:f.page,line:f.lineNo,raw:f.raw},d:f.row.d,n:f.row.n,v,bal:f.bal,...(ref?{ref}:{})}
   if(f.page===page)rows.unshift(doneRow);else resolvedFirst=doneRow
@@ -212,6 +222,9 @@ export function parseLayoutText(lines,initialBalance,page=1,state){
   if(amounts.length>maxAmounts)throw Error('Unexpected extra amount on row')
   if(/^\d+$/.test(row.n))throw Error('Incomplete layout row (reference only)')
   let v,bal,colAmts=null
+  // Reversal minus is attached to the digits/currency (-112.92); a separated
+  // dash (- 2,000.00) is a blank-column placeholder, not a sign.
+  const negTok=m=>m.num.startsWith('-')||m.num.startsWith('(')||/-\d/.test(m.tok)||/-\s*(?:₹|rs\.?|inr)\s*\d/i.test(m.tok)
   if(lay.mode==='upi'){
    const a=amounts.at(-1),amt=cents(a.num)
    const flag=a.flag||(raw.slice(raw.lastIndexOf(a.tok)+a.tok.length,amounts.length>1?raw.lastIndexOf(amounts.at(-1).tok):undefined).match(/\b(dr|cr|debit|credit)\b/i)?.[1]||'').toLowerCase().replace('debit','dr').replace('credit','cr')
@@ -226,27 +239,36 @@ export function parseLayoutText(lines,initialBalance,page=1,state){
     prev=bal;return}
    if(lay.mode==='split'&&amounts.length>=3){
     const [a,b]=amounts.slice(-3,-1).map(m=>cents(m.num));colAmts=[a,b]
-    if(a&&b&&prev!==undefined&&(bal-prev===-a||bal-prev===b))v=bal-prev
+    // A negative amount in a column is a reversal of that column (e.g. a
+    // negative withdrawal credits the account), so column values are signed.
+    const sa=negTok(amounts.at(-3))?-a:a,sb=negTok(amounts.at(-2))?-b:b
+    if(a&&b&&prev!==undefined&&(bal-prev===lay.signs[0]*sa+lay.signs[1]*sb&&(sa<0||sb<0)||bal-prev===lay.signs[0]*a&&sb===b||bal-prev===lay.signs[1]*b&&sa===a))v=bal-prev
     else if(a&&b)throw Error('Both debit and credit amounts on one row')
-    else v=lay.signs[0]*a+lay.signs[1]*b
+    else v=lay.signs[0]*sa+lay.signs[1]*sb
    }else{
     const a=amounts[0],amt=cents(a.num)
     const flag=a.flag||(raw.slice(raw.lastIndexOf(a.tok)+a.tok.length,amounts.length>1?raw.lastIndexOf(amounts.at(-1).tok):undefined).match(/\b(dr|cr|debit|credit)\b/i)?.[1]||'').toLowerCase().replace('debit','dr').replace('credit','cr')
     if(prev!==undefined){
      v=bal-prev
      if(Math.abs(v)!==amt)throw Error('Running balance mismatch: amount '+amt+' but balance moved '+v)
-     if(flag==='dr'&&v>0||flag==='cr'&&v<0||/[-]\d/.test(a.tok)&&v>0||/[+]\d/.test(a.tok)&&v<0)
+     // A leading minus on the amount is a column reversal (negative
+     // withdrawal = money back in), proven by the balance delta above;
+     // only an explicit Dr/Cr flag can contradict it.
+     if(flag==='dr'&&v>0||flag==='cr'&&v<0)
       throw Error('Dr/Cr flag contradicts running balance')
-    }else if(flag==='dr'||/-\d/.test(a.tok))v=-amt
-    else if(flag==='cr'||/[+]\d/.test(a.tok))v=amt
-    else if(signFromX(edges[0],lay.cols||state?.cols)||signFromSamples(edges[0]))
-     v=(signFromX(edges[0],lay.cols||state?.cols)||signFromSamples(edges[0]))*amt
+    }else if(lay.mode==='split'&&(signFromX(edges[0],lay.cols||state?.cols)||signFromSamples(edges[0])))
+     v=(signFromX(edges[0],lay.cols||state?.cols)||signFromSamples(edges[0]))*(negTok(a)?-amt:amt)
+    else if(flag==='dr'&&!negTok(a))v=-amt
+    else if(flag==='cr'&&!negTok(a))v=amt
+    else if(lay.mode!=='split'&&negTok(a))v=-amt
+    else if(lay.mode!=='split'&&/[+]\d/.test(a.tok))v=amt
     else{
      // Opening balance often appears only in the end-of-statement summary
      // (e.g. HDFC): defer this row, prove later rows from its balance, and
      // resolve its sign from the summary opening / debit-credit totals.
-     const guess=/\b(?:salary|refund|received|credit|deposit|interest credit)\b|\b(?:transfer|trf) from\b|^by transfer\b|\b(?:ft|neft|imps|upi|ach|ecs|nach)[ -]cr\b/i.test(row.n)?amt:/\b(?:paid|debit|withdrawal|charges?|fee|emi|purchase)\b|\b(?:transfer|trf|payment) to\b|^to transfer\b|\b(?:ft|neft|imps|upi|ach|ecs|nach)[ -](?:dr|d)\b/i.test(row.n)?-amt:0
-     const first={row,amt,bal,raw,lineNo,page,guess,colX:Number.isFinite(edges[0])?edges[0]:null,colSign:0}
+     let guess=/\b(?:salary|refund|received|credit|deposit|interest credit)\b|\b(?:transfer|trf) from\b|^by transfer\b|\b(?:ft|neft|imps|upi|ach|ecs|nach)[ -]cr\b/i.test(row.n)?amt:/\b(?:paid|debit|withdrawal|charges?|fee|emi|purchase)\b|\b(?:transfer|trf|payment) to\b|^to transfer\b|\b(?:ft|neft|imps|upi|ach|ecs|nach)[ -](?:dr|d)\b/i.test(row.n)?-amt:0
+     if(negTok(a))guess=-guess
+     const first={row,amt,bal,raw,lineNo,page,guess,neg:negTok(a),colX:Number.isFinite(edges[0])?edges[0]:null,colSign:0}
      if(state)state.first=first;else localFirst=first
      prev=bal;return}
    }
@@ -255,7 +277,7 @@ export function parseLayoutText(lines,initialBalance,page=1,state){
   if(!v||!row.n||!row.d)throw Error('Incomplete layout row')
   if(lay.mode==='split'){
    if(colAmts){if(colAmts[0])recordSample(edges[0],lay.signs[0]);if(colAmts[1])recordSample(edges[1],lay.signs[1])}
-   else recordSample(edges[0],Math.sign(v))}
+   else recordSample(edges[0],negTok(amounts[0])?-Math.sign(v):Math.sign(v))}
   if(bal!==undefined&&prev===undefined&&opening===undefined&&!rows.length&&!state?.first&&!localFirst&&page===1)opening=bal-v
   const ref=extractRef(row.n+' '+raw)
   rows.push({sourceRow:{page,line:lineNo,raw},d:row.d,n:row.n,v,...(bal!==undefined?{bal}:{}),...(ref?{ref}:{})});if(state){state.dr=(state.dr||0)-Math.min(0,v);state.cr=(state.cr||0)+Math.max(0,v);state.rowCount=(state.rowCount||0)+1;state.drCount=(state.drCount||0)+(v<0?1:0);state.crCount=(state.crCount||0)+(v>0?1:0);state.last=rows.at(-1)}
@@ -288,8 +310,8 @@ export function parseLayoutText(lines,initialBalance,page=1,state){
    const toks=line.split(/\s+/).filter(Boolean)
    const ints=toks.filter(t=>/^\d+$/.test(t)).map(t=>+t)
    if(countLabels&&ints.length===2&&toks.length===2){pendingCounts=ints;if(state)state.pendingCounts=ints;countLabels=false;continue}
-   const dec=toks.filter(t=>/^-?[\d,]+\.\d{2}$/.test(t)).map(t=>cents(t))
-   const nums=toks.filter(t=>/^-?[\d,]+(?:\.\d{2})?$/.test(t)).map(t=>cents(t.includes('.')?t:t+'.00'))
+   const dec=toks.filter(t=>/^-?[\d,]+\.\d{2}$/.test(t)).map(t=>(t.startsWith('-')?-1:1)*cents(t))
+   const nums=toks.filter(t=>/^-?[\d,]+(?:\.\d{2})?$/.test(t)).map(t=>(t.startsWith('-')?-1:1)*cents(t.includes('.')?t:t+'.00'))
    const vals=dec.length>=4?dec:nums.length===4?nums:/^[-–—]\s/.test(line)&&nums.length===3?[0,...nums]:null
    if(vals){
     const [open,drTot,crTot,closeBal]=vals
@@ -300,13 +322,15 @@ export function parseLayoutText(lines,initialBalance,page=1,state){
     if(!resolveFirst(open,[drTot,crTot]))throw Error('Statement summary does not reconcile with first row')
     const drSum=state?(state.dr||0):rows.reduce((n,t)=>n-Math.min(0,t.v),0)
     const crSum=state?(state.cr||0):rows.reduce((n,t)=>n+Math.max(0,t.v),0)
-    if(drSum!==drTot||crSum!==crTot||open+crTot-drTot!==closeBal)
+    if(!totalsOk(drSum,crSum,[drTot,crTot])||open+crTot-drTot!==closeBal)
      throw Error('Statement summary does not reconcile: parsed debits/credits differ from summary totals. Import stopped rather than silently omitting rows.')
     if(counts){
      const parsed=state?(state.rowCount||0):rows.length
      const drN=state?(state.drCount||0):rows.filter(t=>t.v<0).length
      const crN=state?(state.crCount||0):rows.filter(t=>t.v>0).length
-     if(parsed!==counts[0]+counts[1]||drN!==counts[0]||crN!==counts[1])
+     // With reversal rows netted into their column, the bank may also count
+     // them in that column, shifting the Dr/Cr split while the total holds.
+     if(parsed!==counts[0]+counts[1]||(drSum===drTot&&(drN!==counts[0]||crN!==counts[1])))
       throw Error('Statement summary count mismatch: parsed '+parsed+' transactions ('+drN+' Dr, '+crN+' Cr) but summary Dr Count '+counts[0]+' + Cr Count '+counts[1]+' = '+(counts[0]+counts[1])+'. Import stopped rather than silently omitting rows.')}
     opening=open;summaryPending=false;if(state)state.summaryPending=false;done=true;continue}
    summaryPending=false;if(state)state.summaryPending=false}
@@ -319,7 +343,7 @@ export function parseLayoutText(lines,initialBalance,page=1,state){
     const parsed=state?(state.rowCount||0):rows.length
     const drN=state?(state.drCount||0):rows.filter(t=>t.v<0).length
     const crN=state?(state.crCount||0):rows.filter(t=>t.v>0).length
-    if(parsed!==dc+cc||drN!==dc||crN!==cc)
+    if(parsed!==dc+cc)
      throw Error('Statement summary count mismatch: parsed '+parsed+' transactions ('+drN+' Dr, '+crN+' Cr) but summary Dr Count '+dc+' + Cr Count '+cc+' = '+(dc+cc)+'. Import stopped rather than silently omitting rows.')
     continue}
    if(/\b\d{1,2}[-/]\d{1,2}[-/]\d{2,4}\b/.test(line)&&amountsIn(line).length>=2)
@@ -454,7 +478,18 @@ async function ocrPdf(doc,us,onProgress){
 export async function read(bytes,us,password,onProgress){
  const task=getDocument({data:bytes,password,isEvalSupported:false,useSystemFonts:true})
  let numbered=false,opening,ending,wrap
- let summary,period,expect=false,rows=[],skipped=0,empty=0,cols=[],balance=false,paytm=false,paytmExpect=null,layoutOpening,layoutUsed=false,layoutState={}
+ let summary,period,expect=false,rows=[],skipped=0,empty=0,cols=[],balance=false,paytm=false,paytmExpect=null,layoutOpening,layoutUsed=false,layoutState={},stmtSummary=null,summarySeen=false
+ // End-of-statement summary (opening, Dr/Cr counts, debit/credit totals,
+ // closing) is captured from raw page text whichever parser runs, so a
+ // partial parse (generic fallback, OCR) can never succeed silently when
+ // the statement itself says how many transactions it contains.
+ const checkStmtSummary=rs=>{
+  if(!stmtSummary)return
+  const total=stmtSummary.drCount+stmtSummary.crCount
+  if(rs.length!==total)throw Error('Statement summary count mismatch: parsed '+rs.length+' transactions but summary Dr Count '+stmtSummary.drCount+' + Cr Count '+stmtSummary.crCount+' = '+total+'. Import stopped rather than silently omitting rows.')
+  const dr=rs.reduce((n,t)=>n-Math.min(0,t.v),0),cr=rs.reduce((n,t)=>n+Math.max(0,t.v),0),netted=dr-stmtSummary.drTot
+  if(netted<0||cr-stmtSummary.crTot!==netted||stmtSummary.opening+cr-dr!==stmtSummary.closing||rs.at(-1)?.bal!==undefined&&rs.at(-1).bal!==stmtSummary.closing)
+   throw Error('Statement summary does not reconcile: parsed debits/credits differ from summary totals. Import stopped rather than silently omitting rows.')}
  try{
  let doc
  try{doc=await task.promise}catch(e){
@@ -476,6 +511,14 @@ export async function read(bytes,us,password,onProgress){
  return short
  }
  if(!lines.length)throw Error('Page '+p+' has no readable text. Export CSV.')
+ for(const l of lines){
+  const t=l.cells.slice().sort((a,b)=>a.x-b.x).map(c=>c.s).join(' ').replace(/\s+/g,' ').trim()
+  if(/statement summary/i.test(t)||(/dr count/i.test(t)&&/cr count/i.test(t)))summarySeen=true
+  else if(summarySeen){
+   const toks=t.split(' ')
+   if(toks.length===6&&/^-?[\d,]+\.\d{2}$/.test(toks[0])&&/^\d+$/.test(toks[1])&&/^\d+$/.test(toks[2])&&toks.slice(3).every(x=>/^-?[\d,]+\.\d{2}$/.test(x))){
+    const val=x=>(x.startsWith('-')?-1:1)*Math.round(Number(x.replaceAll(',','').replace('-',''))*100)
+    stmtSummary={opening:val(toks[0]),drCount:+toks[1],crCount:+toks[2],drTot:val(toks[3]),crTot:val(toks[4]),closing:val(toks[5])};summarySeen=false}}}
  try{
  const lay=parseLayoutText(lines.map(l=>{const cells=l.cells.slice().sort((a,b)=>a.x-b.x);return{text:cells.map(t=>t.s).join(' ').replace(/\s+/g,' ').trim(),cells}}),rows.at(-1)?.bal,p,layoutState)
  if(lay){if(lay.resolvedFirst)rows.unshift(lay.resolvedFirst);rows.push(...lay.rows);if(lay.opening!==undefined&&layoutOpening===undefined)layoutOpening=lay.opening;layoutUsed=true;page.cleanup();continue}
@@ -704,13 +747,14 @@ export async function read(bytes,us,password,onProgress){
  }
  if(skipped||empty||run!==closing||debit!==dr||credit!==cr)throw Error('The extracted totals differ from the statement. Import stopped. Try CSV.')
  }
+ checkStmtSummary(rows)
  for(const r of rows){const found=extractRef((r.ref||'')+' '+r.n+' '+(r.sourceRow?.raw||''));if(found&&!String(r.ref||'').includes(found))r.ref=[r.ref,found].filter(Boolean).join(' ')}
  return {rows,skipped,empty,summary,period,method:numbered?'Sequence, amount and running balances checked against opening and closing. Debit and credit totals derived.':summary?'Opening plus each signed row matched its running balance. Both totals and closing matched the statement.':paytm?'Paytm layout: yearless dates resolved from the statement period, signs from the +/- amount. Totals not verified. Compare every row.':'Full statement totals unavailable. Compare every row.'}
  }catch(e){
  if(/no readable|has no readable text|unparsed transaction/i.test(e.message)){
  try{
  const ocr=await ocrPdf(doc,us,onProgress)
- if(ocr.rows.length)return {rows:ocr.rows,skipped:ocr.skipped,empty:0,summary:null,period:undefined,method:'OCR fallback: no embedded text, pages read by on-device OCR. Digits can be misread. Compare every row, date, sign and total before adding.'}
+ if(ocr.rows.length){checkStmtSummary(ocr.rows);return {rows:ocr.rows,skipped:ocr.skipped,empty:0,summary:null,period:undefined,method:'OCR fallback: no embedded text, pages read by on-device OCR. Digits can be misread. Compare every row, date, sign and total before adding.'}}
  throw Error('OCR found no dated transactions either. Export CSV from your bank app.')
  }catch(ocrError){throw Error('PDF opened ('+doc.numPages+' pages). '+ocrError.message)}
  }
