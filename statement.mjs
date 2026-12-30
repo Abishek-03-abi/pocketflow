@@ -106,6 +106,11 @@ export function parseLayoutText(lines,initialBalance,page=1,state){
  if(typeof initialBalance!=='number'||!Number.isSafeInteger(initialBalance))initialBalance=undefined
  let lay=null,opening=initialBalance,prev=initialBalance,pre=[],periodYear=null,periodMonth=null,summaryLabels=false
  const rows=[];let pending=state?.pending||null,done=false,summaryPending=false,resolvedFirst=null;if(state)pre.push(...(state.pre||[]))
+ // Positioned lines ({text,cells:[{s,x,w}]}) carry PDF text-item geometry so
+ // an amount's column (Withdrawal vs Deposit) can prove its direction when
+ // no opening balance/summary exists for the first row. Plain strings (tests,
+ // CSV-like fixtures) simply have no geometry.
+ let entries=lines.map(l=>l&&typeof l==='object'?{text:String(l.text??l.s??''),cells:Array.isArray(l.cells)?l.cells.slice().sort((a,b)=>a.x-b.x):null}:{text:l,cells:null})
  const dateRe=/\b\d{4}[-/]\d{1,2}[-/]\d{1,2}\b|\b\d{1,2}[-/]\d{1,2}[-/]\d{2,4}\b|\b\d{1,2}[- ][a-z]{3,9}[- ]\d{2,4}\b|\b\d{1,2} [a-z]{3,9},? \d{4}\b|\b[a-z]{3,9} \d{1,2},? \d{4}\b|\b\d{1,2} [a-z]{3,9}\b(?!\s+\d{4})/gi
  const cents=s=>{const v=Math.round(Number(String(s).replace(/[^\d.]/g,''))*100);if(!Number.isSafeInteger(v))throw Error('Amount out of range');return v}
  const signed=(tok,val)=>/dr\.?\s*\)?$/i.test(String(tok).trim())||/^\s*[-−(]/.test(tok)?-val:val
@@ -137,6 +142,44 @@ export function parseLayoutText(lines,initialBalance,page=1,state){
    n=n.replace(/^(?:-|–|—|\d{1,6}|[a-z]{1,3}\d{3,})\s+/i,'').replace(/\s+(?:-|–|—|\d{3,6}|(?:ref|inst|utr)[a-z0-9]{4,})$/i,'').trim()
    if(n===before)break}
   return n.replace(/\s+/g,' ').trim()}
+ const samples=state?(state.colSamples||(state.colSamples=[])):[]
+ const headerCols=cells=>{
+  if(!cells?.length)return null
+  let debit=null,credit=null,balance=null
+  for(const c of cells){const t=String(c.s||'').toLowerCase(),right=c.x+(c.w||0)
+   if(debit===null&&/\b(withdrawals?|withdraw|debits?|debited|paid out|money out|dr)\b/.test(t))debit=right
+   else if(credit===null&&/\b(deposits?|credits?|credited|paid in|money in|cr)\b/.test(t))credit=right
+   if(/\b(balance|bal|closingbal|netbalance)\b/.test(t))balance=right}
+  return debit!==null&&credit!==null&&debit!==credit?{debit,credit,balance}:null}
+ // Amounts are right-aligned, so compare right edges. Require a clear winner:
+ // an amount midway between the two columns proves nothing.
+ const signFromX=(x,cols)=>{
+  if(!Number.isFinite(x)||!cols)return 0
+  const dd=Math.abs(x-cols.debit),dc=Math.abs(x-cols.credit)
+  if(Math.min(dd,dc)>Math.abs(cols.credit-cols.debit)*0.75)return 0
+  return dd<dc*0.8?-1:dc<dd*0.8?1:0}
+ // Backwards chaining: later rows whose direction is proven by the balance
+ // delta reveal where each column's amounts sit; a deferred first row whose
+ // amount right edge matches one cluster (and not the other) takes that sign.
+ const signFromSamples=x=>{
+  if(!Number.isFinite(x)||!samples.length)return 0
+  let dMin=Infinity,cMin=Infinity
+  for(const sm of samples){const dist=Math.abs(x-sm.x);if(sm.sign<0)dMin=Math.min(dMin,dist);else cMin=Math.min(cMin,dist)}
+  if(dMin===Infinity)return cMin<=12?1:0
+  if(cMin===Infinity)return dMin<=12?-1:0
+  return dMin<cMin*0.8&&dMin<=25?-1:cMin<dMin*0.8&&cMin<=25?1:0}
+ const recordSample=(x,sign)=>{
+  if(!Number.isFinite(x)||!sign||samples.length>=400)return
+  if(!samples.some(sm=>sm.sign===sign&&Math.abs(sm.x-x)<2))samples.push({x,sign})
+  const f=state?.first||localFirst
+  if(f&&!f.colSign)f.colSign=signFromX(f.colX,lay?.cols||state?.cols)||signFromSamples(f.colX)}
+ const amountRightEdges=(cells,amounts)=>{
+  if(!cells?.length)return amounts.map(()=>null)
+  let pos=0;const spans=[]
+  for(const c of cells){const t=String(c.s||'').trim();if(!t)continue;spans.push({start:pos,end:pos+t.length,x:c.x,w:c.w||0,len:t.length});pos+=t.length+1}
+  const xAt=i=>{const sp=spans.find(sp=>i>=sp.start&&i<=sp.end)||spans.at(-1);if(!sp)return null
+   return sp.x+sp.w*(sp.len?Math.min(1,Math.max(0,(i-sp.start)/sp.len)):0)}
+  return amounts.map(a=>xAt(a.end))}
  let localFirst=state?.first||null
  const resolveFirst=(open,totals)=>{
   const f=state?.first||localFirst;if(!f)return true
@@ -158,11 +201,11 @@ export function parseLayoutText(lines,initialBalance,page=1,state){
   if(state)state.first=null;localFirst=null
   if(opening===undefined&&open!==undefined)opening=open
   return true}
- const finish=(row,amounts,raw,lineNo,flagText='')=>{
+ const finish=(row,amounts,raw,lineNo,flagText='',edges=[])=>{
   const maxAmounts=lay.mode==='split'?3:lay.mode==='single'?2:1
   if(amounts.length>maxAmounts)throw Error('Unexpected extra amount on row')
   if(/^\d+$/.test(row.n))throw Error('Incomplete layout row (reference only)')
-  let v,bal
+  let v,bal,colAmts=null
   if(lay.mode==='upi'){
    const a=amounts.at(-1),amt=cents(a.num)
    const flag=a.flag||(raw.slice(raw.lastIndexOf(a.tok)+a.tok.length,amounts.length>1?raw.lastIndexOf(amounts.at(-1).tok):undefined).match(/\b(dr|cr|debit|credit)\b/i)?.[1]||'').toLowerCase().replace('debit','dr').replace('credit','cr')
@@ -176,7 +219,7 @@ export function parseLayoutText(lines,initialBalance,page=1,state){
     if(prev===undefined&&opening===undefined&&!rows.length&&!state?.first)opening=bal
     prev=bal;return}
    if(lay.mode==='split'&&amounts.length>=3){
-    const [a,b]=amounts.slice(-3,-1).map(m=>cents(m.num))
+    const [a,b]=amounts.slice(-3,-1).map(m=>cents(m.num));colAmts=[a,b]
     if(a&&b&&prev!==undefined&&(bal-prev===-a||bal-prev===b))v=bal-prev
     else if(a&&b)throw Error('Both debit and credit amounts on one row')
     else v=lay.signs[0]*a+lay.signs[1]*b
@@ -190,22 +233,29 @@ export function parseLayoutText(lines,initialBalance,page=1,state){
       throw Error('Dr/Cr flag contradicts running balance')
     }else if(flag==='dr'||/-\d/.test(a.tok))v=-amt
     else if(flag==='cr'||/[+]\d/.test(a.tok))v=amt
+    else if(signFromX(edges[0],lay.cols||state?.cols)||signFromSamples(edges[0]))
+     v=(signFromX(edges[0],lay.cols||state?.cols)||signFromSamples(edges[0]))*amt
     else{
      // Opening balance often appears only in the end-of-statement summary
      // (e.g. HDFC): defer this row, prove later rows from its balance, and
      // resolve its sign from the summary opening / debit-credit totals.
      const guess=/\b(?:salary|refund|received|credit|deposit|interest credit)\b|\b(?:transfer|trf) from\b|^by transfer\b|\b(?:ft|neft|imps|upi|ach|ecs|nach)[ -]cr\b/i.test(row.n)?amt:/\b(?:paid|debit|withdrawal|charges?|fee|emi|purchase)\b|\b(?:transfer|trf|payment) to\b|^to transfer\b|\b(?:ft|neft|imps|upi|ach|ecs|nach)[ -](?:dr|d)\b/i.test(row.n)?-amt:0
-     const first={row,amt,bal,raw,lineNo,page,guess}
+     const first={row,amt,bal,raw,lineNo,page,guess,colX:Number.isFinite(edges[0])?edges[0]:null,colSign:0}
      if(state)state.first=first;else localFirst=first
      prev=bal;return}
    }
    if(prev!==undefined&&prev+v!==bal)throw Error('Running balance mismatch on '+row.d)
   }
   if(!v||!row.n||!row.d)throw Error('Incomplete layout row')
+  if(lay.mode==='split'){
+   if(colAmts){if(colAmts[0])recordSample(edges[0],lay.signs[0]);if(colAmts[1])recordSample(edges[1],lay.signs[1])}
+   else recordSample(edges[0],Math.sign(v))}
+  if(bal!==undefined&&prev===undefined&&opening===undefined&&!rows.length&&!state?.first&&!localFirst&&page===1)opening=bal-v
   const ref=extractRef(row.n+' '+raw)
   rows.push({sourceRow:{page,line:lineNo,raw},d:row.d,n:row.n,v,...(bal!==undefined?{bal}:{}),...(ref?{ref}:{})});if(state){state.dr=(state.dr||0)-Math.min(0,v);state.cr=(state.cr||0)+Math.max(0,v)}
   if(bal!==undefined)prev=bal}
- lines=lines.reduce((a,l)=>{const prev=a.at(-1);if(prev&&/\d{1,2}-[a-z]{3}-\s+\d{1,2}-[a-z]{3}-/i.test(prev)&&/^\s*\d{4}\s+\d{4}\b/.test(String(l))){const y=String(l).trim().split(/\s+/);a[a.length-1]=prev.replace(/(\d{1,2}-[a-z]{3})-\s+(\d{1,2}-[a-z]{3})-/i,'$1-'+y[0]+' $2-'+y[1]);const rest=String(l).trim().split(/\s+/).slice(2).join(' ');if(rest)a.push(rest)}else a.push(l);return a},[])
+ entries=entries.reduce((a,e)=>{const prev=a.at(-1);if(prev&&/\d{1,2}-[a-z]{3}-\s+\d{1,2}-[a-z]{3}-/i.test(prev.text)&&/^\s*\d{4}\s+\d{4}\b/.test(String(e.text))){const y=String(e.text).trim().split(/\s+/);prev.text=prev.text.replace(/(\d{1,2}-[a-z]{3})-\s+(\d{1,2}-[a-z]{3})-/i,'$1-'+y[0]+' $2-'+y[1]);const rest=String(e.text).trim().split(/\s+/).slice(2).join(' ');if(rest)a.push({text:rest,cells:null})}else a.push(e);return a},[])
+ lines=entries.map(e=>e.text);const lineCells=entries.map(e=>e.cells)
  const openRe=/(?:opening balance|balance b\/?f|brought forward|^b\/?f\b|^balance\s*:|balance as on\s+\d{1,2}[-/ ](?:\d{1,2}|[a-z]{3,9})[-/ ]\d{2,4}\s*:?|cleared balance\s*:?)(?:\s+as on\s+\d{1,2}[-/]\d{1,2}[-/]\d{2,4})?[^-\d]*(-?[\d,]+\.\d{2})\s*\(?\s*(cr|dr)?/i
  for(const [i,rawLine] of lines.entries()){
   if(typeof rawLine!=='string')continue
@@ -213,8 +263,13 @@ export function parseLayoutText(lines,initialBalance,page=1,state){
   if(!line)continue
   if(line.length>5000)throw Error('Statement row too long to verify safely')
   if(!lay){
-   const hit=detect(line)||(lines[i+1]&&/\b(debits?|withdrawals?)\b/i.test(line)&&/\b(credits?|deposits?)\b/i.test(line)&&/^\s*(date|dt|balance|bal)\b/i.test(String(lines[i+1]))?detect(line+' '+String(lines[i+1])):null)
-   if(hit){lay=hit;if(!detect(line))lines[i+1]='';continue}
+   const nextLine=lines[i+1]?String(lines[i+1]).replace(/\s+/g,' ').trim():''
+   const twoLine=nextLine&&!/\d[\d,]*\.\d{2}/.test(line)&&!/\d[\d,]*\.\d{2}/.test(nextLine)&&!/opening balance|closing balance/i.test(line)&&/\b(date|dt|balance|bal|amt|narration|particulars|withdrawals?|deposits?|debits?|credits?)\b/i.test(nextLine)&&/\b(debits?|withdrawals?|credits?|deposits?|narration|particulars|balance)\b/i.test(line)
+   const hit=detect(line)||(twoLine?detect(line+' '+nextLine):null)
+   if(hit){lay=hit;const combined=!detect(line)
+    lay.cols=headerCols(combined?[...(lineCells[i]||[]),...(lineCells[i+1]||[])]:lineCells[i])||state?.cols||null
+    if(lay.cols&&state)state.cols=lay.cols
+    if(combined)lines[i+1]='';continue}
    const open=line.match(openRe)
    if(open&&opening===undefined){opening=signed(open[1]+(open[2]||''),cents(open[1]));prev=opening}
    if(/opening balance/i.test(line)&&/closing balance/i.test(line))summaryLabels=true
@@ -254,7 +309,7 @@ export function parseLayoutText(lines,initialBalance,page=1,state){
   const need=lay.mode==='upi'?1:2
   if(pending&&trail.length>=need&&!startsRow){
    pending.n=clean(pending.n+' '+line.slice(0,trail[0].index),0)
-   finish(pending,trail,pending.raw+'\n'+line,pending.lineNo,line);pending=null;continue}
+   finish(pending,trail,pending.raw+'\n'+line,pending.lineNo,line,amountRightEdges(lineCells[i],trail));pending=null;continue}
   if(startsRow){
    if(pending)throw Error('Row without amounts before next dated row')
    const rawD=dates[lay.dateIndex][0];const d=normalize(/^\d{1,2} [a-z]{3,9}$/i.test(rawD.trim())&&periodYear?rawD+' '+((periodMonth==='dec'&&/jan/i.test(rawD))?periodYear+1:periodYear):rawD,false)
@@ -277,7 +332,7 @@ export function parseLayoutText(lines,initialBalance,page=1,state){
     throw Error('Unexpected extra amount in narration')
    const row={d,n:clean((pre.length?pre.join(' ')+' ':'')+narrText,Math.max(lay.dateCount,dates.filter(x=>x.index<40).length))};pre=[]
    if((!row.n||/^(?:b\/?f|brought forward|opening balance)\b/i.test(row.n))&&lay.mode!=='upi'&&amounts.length>=2){opening=cents(amounts.at(-1).num);prev=opening;continue}
-   if(amounts.length>=need)finish(row,amounts,line,i+1,flagText)
+   if(amounts.length>=need)finish(row,amounts,line,i+1,flagText,amountRightEdges(lineCells[i],amounts))
    else pending={...row,raw:line,lineNo:i+1}
    continue}
   if(/^(?:account|a\/c|customer|branch|ifsc|micr|address|phone|email|nominee|joint holder|statement period|period)\b/i.test(line))continue
@@ -295,9 +350,9 @@ export function parseLayoutText(lines,initialBalance,page=1,state){
  }
  if(!lay)return null
  if(pending){if(state){state.pending=pending;state.pre=pre}else throw Error('Last row has no amounts')}
- if(!state&&(state?.first||localFirst)){
-  const f=localFirst
-  if(f.guess)resolveFirst(f.bal-f.guess)
+ if(!state&&localFirst){
+  const f=localFirst,v=(f.colSign?f.colSign*f.amt:0)||f.guess
+  if(v)resolveFirst(f.bal-v)
   else throw Error('Direction unknown for first row (no opening balance)')}
  if(!rows.length&&!resolvedFirst){
   if(initialBalance!==undefined||pending||state?.first)return{rows,opening,kind:lay.mode,resolvedFirst}
@@ -384,7 +439,7 @@ export async function read(bytes,us,password,onProgress){
  }
  if(!lines.length)throw Error('Page '+p+' has no readable text. Export CSV.')
  try{
- const lay=parseLayoutText(lines.map(l=>l.cells.slice().sort((a,b)=>a.x-b.x).map(t=>t.s).join(' ').replace(/\s+/g,' ').trim()),rows.at(-1)?.bal,p,layoutState)
+ const lay=parseLayoutText(lines.map(l=>{const cells=l.cells.slice().sort((a,b)=>a.x-b.x);return{text:cells.map(t=>t.s).join(' ').replace(/\s+/g,' ').trim(),cells}}),rows.at(-1)?.bal,p,layoutState)
  if(lay){if(lay.resolvedFirst)rows.unshift(lay.resolvedFirst);rows.push(...lay.rows);if(lay.opening!==undefined&&layoutOpening===undefined)layoutOpening=lay.opening;layoutUsed=true;page.cleanup();continue}
  if(layoutUsed&&rows.length&&!layoutState.pending){page.cleanup();continue}
  }catch(e){if(!layoutUsed){layoutState={}}/* known header but rows do not reconcile as text: generic column parser below gets its chance */}
@@ -586,9 +641,10 @@ export async function read(bytes,us,password,onProgress){
  }
  if(layoutState.first){
  const f=layoutState.first
- if(!f.guess)throw Error('First transaction direction could not be verified (no opening balance or statement summary). Export CSV from your bank app.')
- layoutOpening=f.bal-f.guess
- rows.unshift({sourceRow:{page:f.page,line:f.lineNo,raw:f.raw},d:f.row.d,n:f.row.n,v:f.guess,bal:f.bal})
+ const fv=(f.colSign?f.colSign*f.amt:0)||f.guess
+ if(!fv)throw Error('First transaction direction could not be verified (no opening balance or statement summary). Export CSV from your bank app.')
+ layoutOpening=f.bal-fv
+ rows.unshift({sourceRow:{page:f.page,line:f.lineNo,raw:f.raw},d:f.row.d,n:f.row.n,v:fv,bal:f.bal})
  layoutState.first=null}
  if(layoutUsed&&layoutOpening!==undefined&&!summary&&rows.length)
  summary=[layoutOpening,rows.reduce((n,t)=>n-Math.min(0,t.v),0),rows.reduce((n,t)=>n+Math.max(0,t.v),0),rows.at(-1).bal]
