@@ -1,4 +1,4 @@
-const C='pocketflow-v75';
+const C='pocketflow-v76';
 const CORE=['./','index.html','app.webmanifest','pocketflow-192.png'];
 self.addEventListener('install',e=>{
   e.waitUntil(
@@ -23,7 +23,7 @@ self.addEventListener('fetch',e=>{
   // never serves a stale version; network-first for assets too, cache as
   // offline fallback only.
   e.respondWith(
-    fetch(e.request,{cache:isIndex?'no-store':'no-cache'})
+    fetch(e.request,{cache:'no-store'})
       .then(response=>{
         if(response&&response.ok){
           const copy=response.clone();
