@@ -50,7 +50,7 @@ async function extract(f,mapping){
  let suffix=1
  while([...books,...(batch||[])].some(b=>b.name===name))name=f.name+' ('+(++suffix)+')'
  if(/\.pdf$/i.test(f.name.trim())||f.type==='application/pdf'||new TextDecoder().decode(bytes.slice(0,5))==='%PDF-'){
- let {read}=await import('./statement.mjs?v=59').catch(()=>{throw Error('PDF reader failed to load. Save your workspace and reload Pocketflow.')})
+ let {read}=await import('./statement.mjs?v=64').catch(()=>{throw Error('PDF reader failed to load. Save your workspace and reload Pocketflow.')})
  let result=await read(new Uint8Array(bytes),$('order').selectedIndex,$('pw').value,m=>$('msg').textContent=m)
  ;({method,summary,skipped,empty}=result)
  rows=result.rows.map(t=>({...t,...item(t.d,t.n,t.v),time:t.time,ref:t.ref}))
@@ -216,7 +216,7 @@ $('go').onclick=async()=>{
  pairs.push(other)
  }
  mark(pairs,true)
- for(const b of ready)failures=failures.filter(x=>x.name!==b.name&&x.name!==retryName);retryName='';$('cur').value=ready[0].unit;books.push(...ready);dirty();for(const file of ready)if(file.name!=='Example only.csv')window.pfUsage?.('import_success');$('matches').replaceChildren();selectors();combine();tab(false);$('box').close();window.scrollTo(0,0);return
+ for(const b of ready)failures=failures.filter(x=>x.name!==b.name&&x.name!==retryName);retryName='';$('cur').value=ready[0].unit;books.push(...ready);dirty();$('matches').replaceChildren();selectors();combine();tab(false);$('box').close();window.scrollTo(0,0);return
  }
  batch=[];let seen=new Set(books.flatMap(b=>b.rows.map(keyOf)))
  $('review').replaceChildren()
@@ -228,7 +228,7 @@ $('go').onclick=async()=>{
  reviewBook(b,seen);batch.push(b)
  }catch(e){if(token!==session)return;const reason=e.name==='PasswordException'?'Check PDF password.':e.message
  if(e.headers?.length){showMapping(f,e.headers,seen);continue}
- if(!reason.startsWith('Already added')){recordFailure(retryName||f.name,reason);if(f.name!=='Example only.csv')window.pfUsage?.('import_failed')}
+ if(!reason.startsWith('Already added'))recordFailure(retryName||f.name,reason)
  add($('review'),'p',f.name+' · '+reason)}
  }
  $('pw').value=''
