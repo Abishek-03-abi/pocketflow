@@ -74,7 +74,7 @@ export function parsePaytmLine(line,period){
 // running balance: direction is proven by the balance delta, never guessed.
 // Wrapped narration lines append to the previous row. Any row that does
 // not reconcile throws, so the caller can fall back to the generic parser.
-export function parseLayoutText(lines,initialBalance,page=1){
+export function parseLayoutText(lines,initialBalance,page=1,state){
  if(!Array.isArray(lines))return null
  if(lines.length>30000)throw Error('Statement page too large to verify safely')
  // Header-driven layout detection (all 32 banks + UPI apps researched from
@@ -105,7 +105,7 @@ export function parseLayoutText(lines,initialBalance,page=1){
   return null}
  if(typeof initialBalance!=='number'||!Number.isSafeInteger(initialBalance))initialBalance=undefined
  let lay=null,opening=initialBalance,prev=initialBalance,pre=[],periodYear=null,periodMonth=null,summaryLabels=false
- const rows=[];let pending=null,done=false
+ const rows=[];let pending=state?.pending||null,done=false;if(state)pre.push(...(state.pre||[]))
  const dateRe=/\b\d{4}[-/]\d{1,2}[-/]\d{1,2}\b|\b\d{1,2}[-/]\d{1,2}[-/]\d{2,4}\b|\b\d{1,2}[- ][a-z]{3,9}[- ]\d{2,4}\b|\b\d{1,2} [a-z]{3,9},? \d{4}\b|\b[a-z]{3,9} \d{1,2},? \d{4}\b|\b\d{1,2} [a-z]{3,9}\b(?!\s+\d{4})/gi
  const cents=s=>{const v=Math.round(Number(String(s).replace(/[^\d.]/g,''))*100);if(!Number.isSafeInteger(v))throw Error('Amount out of range');return v}
  const signed=(tok,val)=>/dr\.?\s*\)?$/i.test(String(tok).trim())||/^\s*[-−(]/.test(tok)?-val:val
@@ -119,7 +119,11 @@ export function parseLayoutText(lines,initialBalance,page=1){
   const cur=toks.filter(t=>t.cur)
   return cur.length?cur:toks.slice(-3)}
  const trailing=line=>{
-  const ms=amountsIn(line);if(!ms.length)return[]
+  let ms=amountsIn(line);if(!ms.length)return[]
+  // Whole-rupee amount beside a decimal balance (e.g. UCO): 759200 1094191.11
+  const whole=line.slice(0,ms[0].index).match(/(\d[\d,]{3,})\s*$/)
+  if(whole&&ms.length===1&&!/\.\d{2}/.test(line.slice(0,whole.index)))
+   ms=[{tok:whole[1],sign:'',num:whole[1]+'.00',flag:'',index:whole.index,end:whole.index+whole[1].length},...ms]
   let i=ms.length-1
   while(i>0&&/^[\s\-–—₹|.]*(?:\(?\s*(?:cr|dr|debit|credit|nil|n\/a)\b\.?\s*\)?)?[\s\-–—₹|.]*$/i.test(line.slice(ms[i-1].end,ms[i].index)))i--
   return ms.slice(i)}
@@ -148,8 +152,9 @@ export function parseLayoutText(lines,initialBalance,page=1){
    const balA=amounts.at(-1);bal=(balA.flag==='dr'||balA.num.startsWith('-')||balA.num.startsWith('(')||/-\d/.test(balA.tok))?-cents(balA.num):cents(balA.num)
    if(lay.mode==='split'&&amounts.length>=3){
     const [a,b]=amounts.slice(-3,-1).map(m=>cents(m.num))
-    if(a&&b)throw Error('Both debit and credit amounts on one row')
-    v=lay.signs[0]*a+lay.signs[1]*b
+    if(a&&b&&prev!==undefined&&(bal-prev===-a||bal-prev===b))v=bal-prev
+    else if(a&&b)throw Error('Both debit and credit amounts on one row')
+    else v=lay.signs[0]*a+lay.signs[1]*b
    }else{
     const a=amounts[0],amt=cents(a.num)
     const flag=a.flag||(raw.slice(raw.lastIndexOf(a.tok)+a.tok.length,amounts.length>1?raw.lastIndexOf(amounts.at(-1).tok):undefined).match(/\b(dr|cr|debit|credit)\b/i)?.[1]||'').toLowerCase().replace('debit','dr').replace('credit','cr')
@@ -170,15 +175,16 @@ export function parseLayoutText(lines,initialBalance,page=1){
   const ref=extractRef(row.n+' '+raw)
   rows.push({sourceRow:{page,line:lineNo,raw},d:row.d,n:row.n,v,...(bal!==undefined?{bal}:{}),...(ref?{ref}:{})})
   if(bal!==undefined)prev=bal}
- const openRe=/(?:opening balance|balance b\/?f|brought forward|^b\/?f\b|^balance\s*:)(?:\s+as on\s+\d{1,2}[-/]\d{1,2}[-/]\d{2,4})?[^-\d]*(-?[\d,]+\.\d{2})\s*\(?\s*(cr|dr)?/i
+ lines=lines.reduce((a,l)=>{const prev=a.at(-1);if(prev&&/\d{1,2}-[a-z]{3}-\s+\d{1,2}-[a-z]{3}-/i.test(prev)&&/^\s*\d{4}\s+\d{4}\b/.test(String(l))){const y=String(l).trim().split(/\s+/);a[a.length-1]=prev.replace(/(\d{1,2}-[a-z]{3})-\s+(\d{1,2}-[a-z]{3})-/i,'$1-'+y[0]+' $2-'+y[1]);const rest=String(l).trim().split(/\s+/).slice(2).join(' ');if(rest)a.push(rest)}else a.push(l);return a},[])
+ const openRe=/(?:opening balance|balance b\/?f|brought forward|^b\/?f\b|^balance\s*:|balance as on\s+\d{1,2}[-/ ](?:\d{1,2}|[a-z]{3,9})[-/ ]\d{2,4}\s*:?|cleared balance\s*:?)(?:\s+as on\s+\d{1,2}[-/]\d{1,2}[-/]\d{2,4})?[^-\d]*(-?[\d,]+\.\d{2})\s*\(?\s*(cr|dr)?/i
  for(const [i,rawLine] of lines.entries()){
   if(typeof rawLine!=='string')continue
   const line=String(rawLine).replace(/\s+/g,' ').trim()
   if(!line)continue
   if(line.length>5000)throw Error('Statement row too long to verify safely')
   if(!lay){
-   const hit=detect(line)||(/\bdate\b/i.test(line)&&lines[i+1]?detect(line+' '+String(lines[i+1])):null)
-   if(hit){lay=hit;continue}
+   const hit=detect(line)||(lines[i+1]&&/\b(debits?|withdrawals?)\b/i.test(line)&&/\b(credits?|deposits?)\b/i.test(line)&&/^\s*(date|dt|balance|bal)\b/i.test(String(lines[i+1]))?detect(line+' '+String(lines[i+1])):null)
+   if(hit){lay=hit;if(!detect(line))lines[i+1]='';continue}
    const open=line.match(openRe)
    if(open&&opening===undefined){opening=signed(open[1]+(open[2]||''),cents(open[1]));prev=opening}
    if(/opening balance/i.test(line)&&/closing balance/i.test(line))summaryLabels=true
@@ -225,8 +231,8 @@ export function parseLayoutText(lines,initialBalance,page=1){
    }
    if(!lay.narrLast&&!lay.balanceFirst&&amounts.length>=need&&[...narrText.matchAll(amountRe)].length)
     throw Error('Unexpected extra amount in narration')
-   const row={d,n:clean((pre.length?pre.join(' ')+' ':'')+narrText,lay.dateCount)};pre=[]
-   if(!row.n&&lay.mode!=='upi'&&amounts.length>=2){opening=cents(amounts.at(-1).num);prev=opening;continue}
+   const row={d,n:clean((pre.length?pre.join(' ')+' ':'')+narrText,Math.max(lay.dateCount,dates.filter(x=>x.index<40).length))};pre=[]
+   if((!row.n||/^(?:b\/?f|brought forward|opening balance)\b/i.test(row.n))&&lay.mode!=='upi'&&amounts.length>=2){opening=cents(amounts.at(-1).num);prev=opening;continue}
    if(amounts.length>=need)finish(row,amounts,line,i+1,flagText)
    else pending={...row,raw:line,lineNo:i+1}
    continue}
@@ -244,9 +250,9 @@ export function parseLayoutText(lines,initialBalance,page=1){
   if(trail.length>=need)throw Error('Amount row without a date: '+line.slice(0,80))
  }
  if(!lay)return null
- if(pending)throw Error('Last row has no amounts')
+ if(pending){if(state){state.pending=pending;state.pre=pre}else throw Error('Last row has no amounts')}
  if(!rows.length){
-  if(initialBalance!==undefined)return{rows,opening,kind:lay.mode}
+  if(initialBalance!==undefined||pending)return{rows,opening,kind:lay.mode}
   throw Error('Layout header found but no transaction rows')}
  return{rows,opening,kind:lay.mode}
 }
@@ -307,7 +313,7 @@ async function ocrPdf(doc,us,onProgress){
 export async function read(bytes,us,password,onProgress){
  const task=getDocument({data:bytes,password,isEvalSupported:false,useSystemFonts:true})
  let numbered=false,opening,ending,wrap
- let summary,period,expect=false,rows=[],skipped=0,empty=0,cols=[],balance=false,paytm=false,paytmExpect=null,layoutOpening,layoutUsed=false
+ let summary,period,expect=false,rows=[],skipped=0,empty=0,cols=[],balance=false,paytm=false,paytmExpect=null,layoutOpening,layoutUsed=false,layoutState={}
  try{
  let doc
  try{doc=await task.promise}catch(e){
@@ -330,8 +336,9 @@ export async function read(bytes,us,password,onProgress){
  }
  if(!lines.length)throw Error('Page '+p+' has no readable text. Export CSV.')
  try{
- const lay=parseLayoutText(lines.map(l=>l.cells.slice().sort((a,b)=>a.x-b.x).map(t=>t.s).join(' ').replace(/\s+/g,' ').trim()),rows.at(-1)?.bal,p)
+ const lay=parseLayoutText(lines.map(l=>l.cells.slice().sort((a,b)=>a.x-b.x).map(t=>t.s).join(' ').replace(/\s+/g,' ').trim()),rows.at(-1)?.bal,p,layoutState)
  if(lay){rows.push(...lay.rows);if(lay.opening!==undefined&&layoutOpening===undefined)layoutOpening=lay.opening;layoutUsed=true;page.cleanup();continue}
+ if(layoutUsed&&rows.length&&!layoutState.pending){page.cleanup();continue}
  }catch(e){/* known header but rows do not reconcile as text: generic column parser below gets its chance */}
  let start=rows.length,prev=null,phone=null
  let rowNo=0
