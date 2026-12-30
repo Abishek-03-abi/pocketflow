@@ -319,6 +319,15 @@ export function parseLayoutText(lines,initialBalance,page=1,state){
     // Opening DrCount CrCount Debits Credits Closing: counts are the two
     // bare integers among four decimal amounts.
     const counts=pendingCounts||(toks.length===6&&dec.length===4&&ints.length===2?ints:null)
+    // Some banks repeat the whole-statement summary box at the top of every
+    // page, before that page's rows. That is a header summary, not the end
+    // of the statement: store it for final validation in read() and keep
+    // parsing, instead of comparing its closing balance to the previous
+    // page's last row.
+    const moreRows=lines.slice(i+1).some(l=>{const t=String(l||'').trim();return /^\d/.test(t)&&[...t.matchAll(dateRe)].length>lay.dateIndex&&trailing(t).length>=(lay.mode==='upi'?1:2)})
+    if(moreRows){if(state)state.headerSummary={open,drTot,crTot,closeBal}
+     if(opening===undefined){opening=open;if(prev===undefined)prev=open}
+     summaryPending=false;if(state)state.summaryPending=false;continue}
     if(prev!==undefined&&closeBal!==prev)throw Error('Closing balance mismatch')
     if(!resolveFirst(open,[drTot,crTot]))throw Error('Statement summary does not reconcile with first row')
     const drSum=state?(state.dr||0):rows.reduce((n,t)=>n-Math.min(0,t.v),0)
@@ -524,8 +533,10 @@ export async function read(bytes,us,password,onProgress){
     stmtSummary={opening:val(toks[0]),drCount:+toks[1],crCount:+toks[2],drTot:val(toks[3]),crTot:val(toks[4]),closing:val(toks[5])};summarySeen=false}}}
  try{
  const lay=parseLayoutText(lines.map(l=>{const cells=l.cells.slice().sort((a,b)=>a.x-b.x);return{text:cells.map(t=>t.s).join(' ').replace(/\s+/g,' ').trim(),cells}}),rows.at(-1)?.bal,p,layoutState)
- if(lay){if(lay.resolvedFirst)rows.unshift(lay.resolvedFirst);rows.push(...lay.rows);if(lay.opening!==undefined&&layoutOpening===undefined)layoutOpening=lay.opening;layoutUsed=true;page.cleanup();continue}
- if(layoutUsed&&rows.length&&!layoutState.pending){page.cleanup();continue}
+ if(lay&&!(numbered&&!lay.rows.length&&!lay.resolvedFirst)){if(lay.resolvedFirst)rows.unshift(lay.resolvedFirst);rows.push(...lay.rows);if(lay.opening!==undefined&&layoutOpening===undefined)layoutOpening=lay.opening;layoutUsed=true;page.cleanup();continue}
+ // Numbered statements carry opening/closing in an account-summary page the
+ // layout parser returns empty for; let the generic numbered parser read it.
+ if(layoutUsed&&rows.length&&!layoutState.pending&&!numbered){page.cleanup();continue}
  }catch(e){if(layoutUsed&&/summary|count mismatch|closing balance mismatch/i.test(e.message))throw e;if(!layoutUsed){layoutState={}}/* known header but rows do not reconcile as text: generic column parser below gets its chance */}
  let start=rows.length,prev=null,phone=null
  let rowNo=0
@@ -730,6 +741,11 @@ export async function read(bytes,us,password,onProgress){
  layoutOpening=f.bal-fv
  rows.unshift({sourceRow:{page:f.page,line:f.lineNo,raw:f.raw},d:f.row.d,n:f.row.n,v:fv,bal:f.bal})
  layoutState.first=null}
+ if(layoutState.headerSummary&&rows.length){
+  const hs=layoutState.headerSummary,dr=rows.reduce((n,t)=>n-Math.min(0,t.v),0),cr=rows.reduce((n,t)=>n+Math.max(0,t.v),0),netted=dr-hs.drTot
+  if(netted<0||cr-hs.crTot!==netted||hs.open+hs.crTot-hs.drTot!==hs.closeBal||rows.at(-1).bal!==hs.closeBal)
+   throw Error('Statement summary does not reconcile: parsed debits/credits differ from summary totals. Import stopped rather than silently omitting rows.')
+  if(layoutOpening===undefined)layoutOpening=hs.open}
  if(layoutUsed&&layoutOpening!==undefined&&!summary&&rows.length)
  summary=[layoutOpening,rows.reduce((n,t)=>n-Math.min(0,t.v),0),rows.reduce((n,t)=>n+Math.max(0,t.v),0),rows.at(-1).bal]
  if(numbered){
