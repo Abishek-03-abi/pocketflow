@@ -89,7 +89,7 @@ export function parseLayoutText(lines,initialBalance,page=1){
   const narr=h.search(/\b(particulars|particular|description|narration|remarks|details|activity|memo|transaction|reference)\b/)
   const debit=h.search(/\b(debits?|debited|withdrawals?|withdraw|withdrawl|withdraws|paid out|out|dr)\b/)
   const credit=h.search(/\b(credits?|credited|deposits?|paid in|in|cr)\b/)
-  const balance=h.search(/\b(balance|bal)\b/),amount=h.search(/\bamount\b/)
+  const balance=h.search(/\b(balance|bal|netbalance|closingbal)\b/),amount=h.search(/\bamount\b/)
   const dateWords=[...h.matchAll(/\b(date|dt)\b/g)]
   if(narr<0||!dateWords.length)return null
   const valueAt=h.search(/\bvalue (date|dt)\b/)
@@ -97,16 +97,16 @@ export function parseLayoutText(lines,initialBalance,page=1){
   const dateIndex=valueAt>=0&&txnAt>valueAt?1:0
   const dateCount=Math.min(2,Math.max(1,dateWords.length))
   if(debit>=0&&credit>=0&&balance>=0)
-   return{mode:'split',signs:debit<credit?[-1,1]:[1,-1],dateCount,dateIndex,narrLast:narr>balance}
+   return{mode:'split',signs:debit<credit?[-1,1]:[1,-1],dateCount,dateIndex,narrLast:narr>balance&&balance<debit===false,balanceFirst:balance<narr&&balance<debit}
   if(amount>=0&&balance>=0)
    return{mode:'single',signs:[-1,1],dateCount,dateIndex,narrLast:narr>balance}
   if(amount>=0&&balance<0)
    return{mode:'upi',signs:[-1,1],dateCount,dateIndex,narrLast:false}
   return null}
  if(typeof initialBalance!=='number'||!Number.isSafeInteger(initialBalance))initialBalance=undefined
- let lay=null,opening=initialBalance,prev=initialBalance,pre=[]
+ let lay=null,opening=initialBalance,prev=initialBalance,pre=[],periodYear=null,periodMonth=null,summaryLabels=false
  const rows=[];let pending=null,done=false
- const dateRe=/\b\d{1,2}[-/]\d{1,2}[-/]\d{2,4}\b|\b\d{1,2}[- ][a-z]{3,9}[- ]\d{2,4}\b|\b\d{1,2} [a-z]{3,9},? \d{4}\b|\b[a-z]{3,9} \d{1,2},? \d{4}\b/gi
+ const dateRe=/\b\d{4}[-/]\d{1,2}[-/]\d{1,2}\b|\b\d{1,2}[-/]\d{1,2}[-/]\d{2,4}\b|\b\d{1,2}[- ][a-z]{3,9}[- ]\d{2,4}\b|\b\d{1,2} [a-z]{3,9},? \d{4}\b|\b[a-z]{3,9} \d{1,2},? \d{4}\b|\b\d{1,2} [a-z]{3,9}\b(?!\s+\d{4})/gi
  const cents=s=>{const v=Math.round(Number(String(s).replace(/[^\d.]/g,''))*100);if(!Number.isSafeInteger(v))throw Error('Amount out of range');return v}
  const signed=(tok,val)=>/dr\.?\s*\)?$/i.test(String(tok).trim())||/^\s*[-−(]/.test(tok)?-val:val
  const amountRe=/(?:^|\s)([+-]?)\s*(?:₹|rs\.?|inr)?\s*(\(?-?\d[\d,]*\.\d{2}\)?)(?:\s*\(?\s*(cr|dr)\b\.?\)?)?/gi
@@ -114,9 +114,10 @@ export function parseLayoutText(lines,initialBalance,page=1){
   const dec=[...line.matchAll(amountRe)].map(m=>({tok:m[0],sign:m[1],num:m[2],flag:(m[3]||'').toLowerCase(),index:m.index+(m[0].length-m[0].trimStart().length),end:m.index+m[0].length}))
   if(dec.length)return dec
   // Whole-rupee rows (no paise): only trailing integer tokens count.
-  const toks=[...line.matchAll(/(?:^|\s)([+-]?)(?:₹|rs\.?)?\s*(-?\d[\d,]*)(?:\s*\(?\s*(cr|dr)\b\.?\))?(?=\s|$)/gi)]
-   .map(m=>({tok:m[0],sign:m[1],num:m[2]+'.00',flag:(m[3]||'').toLowerCase(),index:m.index+(m[0].length-m[0].trimStart().length),end:m.index+m[0].length}))
-  return toks.slice(-3)}
+  const toks=[...line.matchAll(/(?:^|\s)([+-]?)(₹|rs\.?|inr)?\s*(-?\d[\d,]*)(?:\s*\(?\s*(cr|dr)\b\.?\))?(?=\s|$)/gi)]
+   .map(m=>({tok:m[0],sign:m[1],cur:!!m[2],num:m[3]+'.00',flag:(m[4]||'').toLowerCase(),index:m.index+(m[0].length-m[0].trimStart().length),end:m.index+m[0].length}))
+  const cur=toks.filter(t=>t.cur)
+  return cur.length?cur:toks.slice(-3)}
  const trailing=line=>{
   const ms=amountsIn(line);if(!ms.length)return[]
   let i=ms.length-1
@@ -125,7 +126,7 @@ export function parseLayoutText(lines,initialBalance,page=1){
  const clean=(text,dates)=>{
   let n=String(text||'')
   for(let k=0;k<Math.max(1,dates||0);k++)n=n.replace(dateRe,' ')
-  n=n.replace(/\s+/g,' ').replace(/^[-–—:\/ ]+|[-–— ]+$/g,'').trim()
+  n=n.replace(/\b\d{1,2}:\d{2}(?::\d{2})?\s*(?:am|pm)?\b/gi,' ').replace(/\s+/g,' ').replace(/^[-–—:\/ ]+|[-–— ]+$/g,'').trim()
   // Strip serial / branch / cheque / instrument placeholder tokens at edges.
   for(let k=0;k<4;k++){
    const before=n
@@ -169,7 +170,7 @@ export function parseLayoutText(lines,initialBalance,page=1){
   const ref=extractRef(row.n+' '+raw)
   rows.push({sourceRow:{page,line:lineNo,raw},d:row.d,n:row.n,v,...(bal!==undefined?{bal}:{}),...(ref?{ref}:{})})
   if(bal!==undefined)prev=bal}
- const openRe=/(?:opening balance|balance b\/?f|brought forward|^b\/?f\b)(?:\s+as on\s+\d{1,2}[-/]\d{1,2}[-/]\d{2,4})?[^-\d]*(-?[\d,]+\.\d{2})\s*\(?\s*(cr|dr)?/i
+ const openRe=/(?:opening balance|balance b\/?f|brought forward|^b\/?f\b|^balance\s*:)(?:\s+as on\s+\d{1,2}[-/]\d{1,2}[-/]\d{2,4})?[^-\d]*(-?[\d,]+\.\d{2})\s*\(?\s*(cr|dr)?/i
  for(const [i,rawLine] of lines.entries()){
   if(typeof rawLine!=='string')continue
   const line=String(rawLine).replace(/\s+/g,' ').trim()
@@ -180,6 +181,10 @@ export function parseLayoutText(lines,initialBalance,page=1){
    if(hit){lay=hit;continue}
    const open=line.match(openRe)
    if(open&&opening===undefined){opening=signed(open[1]+(open[2]||''),cents(open[1]));prev=opening}
+   if(/opening balance/i.test(line)&&/closing balance/i.test(line))summaryLabels=true
+   else if(summaryLabels&&opening===undefined){const ms=[...line.matchAll(/(?:inr|rs\.?|₹)\s*(-?[\d,]+\.\d{2})/gi)];if(ms.length>=2){opening=cents(ms[0][1]);prev=opening}summaryLabels=false}
+   const per=line.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+(20\d\d)\b/i)||line.match(/\b\d{1,2}\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s*[-–]\s*\d{1,2}\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+(20\d\d)\b/i)
+   if(per){periodMonth=per[1].slice(0,3).toLowerCase();periodYear=+per[2]}
    continue}
   if(done){
    if(/\b\d{1,2}[-/]\d{1,2}[-/]\d{2,4}\b/.test(line)&&amountsIn(line).length>=2)
@@ -202,10 +207,14 @@ export function parseLayoutText(lines,initialBalance,page=1){
    finish(pending,trail,pending.raw+'\n'+line,pending.lineNo,line);pending=null;continue}
   if(startsRow){
    if(pending)throw Error('Row without amounts before next dated row')
-   const d=normalize(dates[lay.dateIndex][0],false)
+   const rawD=dates[lay.dateIndex][0];const d=normalize(/^\d{1,2} [a-z]{3,9}$/i.test(rawD.trim())&&periodYear?rawD+' '+((periodMonth==='dec'&&/jan/i.test(rawD))?periodYear+1:periodYear):rawD,false)
    if(!d)throw Error('Unparseable date '+dates[lay.dateIndex][0])
    let amounts,narrText,flagText=line
-   if(lay.narrLast&&all.length>=need){
+   if(lay.balanceFirst&&all.length>=1){
+    if(/opening balance/i.test(line)&&all.length===1){opening=cents(all[0].num);prev=opening;continue}
+    if(all.length<2)throw Error('Balance-first row missing amount')
+    amounts=[all.at(-1),all[0]];narrText=line.slice(all[0].end,all.at(-1).index)
+   }else if(lay.narrLast&&all.length>=need){
     amounts=all.slice(0,lay.mode==='split'?Math.min(3,all.length):2)
     // Narration-last: text after balance amount, minus alpha/cheque tokens.
     narrText=line.slice(amounts.at(-1).end)
@@ -214,13 +223,15 @@ export function parseLayoutText(lines,initialBalance,page=1){
     amounts=trail
     narrText=amounts.length>=need?line.slice(0,amounts[0].index):line
    }
-   if(!lay.narrLast&&amounts.length>=need&&[...narrText.matchAll(amountRe)].length)
+   if(!lay.narrLast&&!lay.balanceFirst&&amounts.length>=need&&[...narrText.matchAll(amountRe)].length)
     throw Error('Unexpected extra amount in narration')
    const row={d,n:clean((pre.length?pre.join(' ')+' ':'')+narrText,lay.dateCount)};pre=[]
+   if(!row.n&&lay.mode!=='upi'&&amounts.length>=2){opening=cents(amounts.at(-1).num);prev=opening;continue}
    if(amounts.length>=need)finish(row,amounts,line,i+1,flagText)
    else pending={...row,raw:line,lineNo:i+1}
    continue}
   if(/^(?:account|a\/c|customer|branch|ifsc|micr|address|phone|email|nominee|joint holder|statement period|period)\b/i.test(line))continue
+  if(rows.length&&(/^(?:\d{1,2}:\d{2}(?::\d{2})?\s*(?:am|pm)?\b|paid by\b|paid to\b|received from\b|credited to\b|\+?[\d\s-]+$)/i.test(line)||/@/.test(line)||/\b(?:utr|transaction id|txn id|upi id|upi ref)\b/i.test(line))){rows.at(-1).sourceRow.raw+='\n'+line;continue}
   if(pending){pending.n=clean(pending.n+' '+line,0);pending.raw+='\n'+line;continue}
   if(trail.length<need){
    const next=lines.slice(i+1).find(x=>typeof x==='string'&&x.trim())
