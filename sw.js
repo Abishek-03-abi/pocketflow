@@ -1,4 +1,4 @@
-const C='pocketflow-v64';
+const C='pocketflow-v65';
 const CORE=['./','index.html','app.webmanifest','pocketflow-192.png'];
 self.addEventListener('install',e=>{
   e.waitUntil(

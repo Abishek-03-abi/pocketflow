@@ -68,7 +68,8 @@ export function parsePaytmLine(line,period){
 // HDFC (Date Narration Chq/Ref ValueDt Withdrawal Deposit ClosingBalance),
 // ICICI (Date Mode Particulars Deposits Withdrawals Balance, and the
 // SNo ValueDate TxnDate Cheque Remarks Withdrawal Deposit Balance variant),
-// Axis (Tran Date Particulars Debit Credit Balance). Text extraction drops
+// Axis (Tran Date Particulars Debit Credit Balance), plus generic
+// YES Bank / City Union / IOB / Canara / PNB-style variants below. Text extraction drops
 // blank debit/credit cells, so a row usually carries one amount plus the
 // running balance: direction is proven by the balance delta, never guessed.
 // Wrapped narration lines append to the previous row. Any row that does
@@ -79,11 +80,16 @@ export function parseLayoutText(lines,initialBalance,page=1){
   ['icici',/(?:s\.?\s*no|serial).*value date.*(?:transaction|txn) date.*remarks.*withdrawals?\b.*\bdeposits?\b.*\bbalance\b/i,[-1,1],2,1],
   ['icici',/\bdate\b.*\bmode\b.*\bparticulars\b.*\bdeposits?\b.*\bwithdrawals?\b.*\bbalance\b/i,[1,-1],1,0],
   ['axis',/\b(?:tran|transaction) date\b.*\bparticulars\b.*\bdebit\b.*\bcredit\b.*\bbalance\b/i,[-1,1],1,0],
-  // TMB / KVB and similar: Date [Value Date] Particulars Debit Credit Balance
+  // TMB / KVB / YES / City Union / IOB / Canara / PNB and similar.
+  // Optional cheque/reference column is stripped from narration.
+  ['generic',/\bdate\b.*\bvalue date\b.*\b(?:particulars|description|narration|remarks)\b.*\b(?:cheque|chq|reference|ref)\b.*\bdebit\b.*\bcredit\b.*\bbalance\b/i,[-1,1],2,0,true],
+  ['generic',/\bdate\b.*\bvalue date\b.*\b(?:particulars|description|narration|remarks)\b.*\b(?:cheque|chq|reference|ref)\b.*\bwithdrawals?\b.*\bdeposits?\b.*\bbalance\b/i,[-1,1],2,0,true],
+  ['generic',/\bdate\b.*\bvalue date\b.*\b(?:particulars|description|narration|remarks)\b.*\bwithdrawals?\b.*\bdeposits?\b.*\bbalance\b/i,[-1,1],2,0],
   ['generic',/\bdate\b.*\bvalue date\b.*\b(?:particulars|description|narration|remarks)\b.*\bdebit\b.*\bcredit\b.*\bbalance\b/i,[-1,1],2,0],
+  ['generic',/\bdate\b.*\b(?:particulars|description|narration|remarks)\b.*\b(?:cheque|chq|reference|ref)\b.*\b(?:debit|withdrawals?)\b.*\b(?:credit|deposits?)\b.*\bbalance\b/i,[-1,1],1,0,true],
   ['generic',/\bdate\b.*\b(?:particulars|description|narration|remarks)\b.*\bdebit\b.*\bcredit\b.*\bbalance\b/i,[-1,1],1,0],
   ['generic',/\bdate\b.*\b(?:particulars|description|narration|remarks)\b.*\bwithdrawals?\b.*\bdeposits?\b.*\bbalance\b/i,[-1,1],1,0]]
- let kind=null,signs=null,dateCount=1,dateIndex=0,opening=initialBalance,prev=initialBalance
+ let kind=null,signs=null,dateCount=1,dateIndex=0,stripCheque=false,opening=initialBalance,prev=initialBalance
  const rows=[];let pending=null,done=false
  const dateRe=/\b\d{1,2}[-/]\d{1,2}[-/]\d{2,4}\b|\b\d{1,2}[- ][a-z]{3,9}[- ]\d{2,4}\b/gi
  const cents=s=>Math.round(Number(s.replace(/[^\d.]/g,''))*100)
@@ -98,7 +104,7 @@ export function parseLayoutText(lines,initialBalance,page=1){
   let n=text
   for(let k=0;k<Math.max(1,dates);k++)n=n.replace(dateRe,' ')
   n=n.replace(/^\s*\d{1,4}\s+/,' ').replace(/\s+/g,' ').replace(/^[-–—:\/ ]+|[-–— ]+$/g,'').trim()
-  if(kind==='icici'&&dates===2)n=n.replace(/^(?:-|–|—|\d{6})\s+/,'').trim()
+  if((kind==='icici'&&dates===2)||stripCheque)n=n.replace(/^(?:-|–|—|\d{4,6})\s+/,'').replace(/\s+(?:-|–|—|\d{4,6})$/,'').trim()
   return n}
  const finish=(row,amounts,raw,lineNo)=>{
   const balTok=amounts.at(-1)[0],bal=signed(balTok,cents(balTok))
@@ -128,7 +134,7 @@ export function parseLayoutText(lines,initialBalance,page=1){
   if(!line)continue
   if(!kind){
    const hit=heads.find(h=>h[1].test(line))
-   if(hit){[,kind]=[0,hit[0]];signs=hit[2];dateCount=hit[3];dateIndex=hit[4]||0;continue}
+   if(hit){[,kind]=[0,hit[0]];signs=hit[2];dateCount=hit[3];dateIndex=hit[4]||0;stripCheque=!!hit[5];continue}
    const open=line.match(/(?:opening balance|balance b\/?f|brought forward)[^-\d]*(-?[\d,]+\.\d{2})\s*(cr|dr)?/i)
    if(open&&opening===undefined){opening=signed(open[1]+(open[2]||''),cents(open[1]));prev=opening}
    continue}
