@@ -2,7 +2,8 @@ import {getDocument,GlobalWorkerOptions} from './pdf.min.mjs'
 GlobalWorkerOptions.workerSrc=new URL('./pdf.worker.min.mjs',import.meta.url).href
 const date=/^(?:\d{4}[-/.]\d\d?[-/.]\d\d?|\d\d?[-/ .](?:\d\d?|[a-z]{3,9})[-/ .](?:\d{4}|\d\d)|[a-z]{3,9} \d\d?,? \d{4})\b/i
 function normalize(raw,us){
- let [d,m,y]=raw.replace(',','').split(/[-/ .]/)
+ let [d,m,y]=String(raw||'').replace(',','').split(/[-/ .]/)
+ if(!d||!m||!y)return null
  if(d.length===4)[d,y]=[y,d]
  else if(/^[a-z]/i.test(d)||us&&/^\d+$/.test(m))[d,m]=[m,d]
  if(isNaN(+m))m='jan feb mar apr may jun jul aug sep oct nov dec'.split(' ').indexOf(m.slice(0,3).toLowerCase())+1
@@ -116,7 +117,7 @@ export function parseLayoutText(lines,initialBalance,page=1,state){
  // no opening balance/summary exists for the first row. Plain strings (tests,
  // CSV-like fixtures) simply have no geometry.
  let entries=lines.map(l=>l&&typeof l==='object'?{text:String(l.text??l.s??''),cells:Array.isArray(l.cells)?l.cells.slice().sort((a,b)=>a.x-b.x):null}:{text:l,cells:null})
- const dateRe=/\b\d{4}[-/]\d{1,2}[-/]\d{1,2}\b|\b\d{1,2}[-/]\d{1,2}[-/]\d{2,4}\b|\b\d{1,2}[- ][a-z]{3,9}[- ]\d{2,4}\b|\b\d{1,2} [a-z]{3,9},? \d{4}\b|\b[a-z]{3,9} \d{1,2},? \d{4}\b|\b\d{1,2} [a-z]{3,9}\b(?!\s+\d{4})/gi
+ const dateRe=/\b\d{4}[-/]\d{1,2}[-/]\d{1,2}\b|\b\d{1,2}[-/]\d{1,2}[-/]\d{2,4}\b|\b\d{1,2}[- ](?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*[- ]\d{2,4}\b|\b\d{1,2} (?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*,? \d{4}\b|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]* \d{1,2},? \d{4}\b|\b\d{1,2} (?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\b(?!\s+\d{4})/gi
  const cents=s=>{const v=Math.round(Number(String(s).replace(/[^\d.]/g,''))*100);if(!Number.isSafeInteger(v))throw Error('Amount out of range');return v}
  const signed=(tok,val)=>/dr\.?\s*\)?$/i.test(String(tok).trim())||/^\s*[-−(]/.test(tok)?-val:val
  const amountRe=/(?:^|\s)([+-]?)\s*(?:₹|rs\.?|inr)?\s*(\(?-?\d[\d,]*\.\d{2}\)?)(?:\s*\(?\s*(cr|dr)\b\.?\)?)?/gi
@@ -407,6 +408,8 @@ export function parseLayoutText(lines,initialBalance,page=1,state){
    const nextNarr=next&&nextAmounts.length?clean(String(next).slice(0,nextAmounts[0].index),lay.dateCount):''
    if(nextDates.length&&nextDates[0].index<=8&&nextNarr.split(/\s+/).filter(Boolean).length<=2){pre.push(line);continue}
    if(lastRow){lastRow.n=clean(lastRow.n+' '+line,0);lastRow.sourceRow.raw+='\n'+line;continue}
+   const deferred=state?.first||localFirst
+   if(deferred){deferred.row.n=clean(deferred.row.n+' '+line,0);deferred.raw+='\n'+line;continue}
    pre.push(line);continue}
   if(trail.length>=need)throw Error('Amount row without a date: '+line.slice(0,80))
  }
