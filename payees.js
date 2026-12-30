@@ -1,6 +1,13 @@
 function likelyPerson(n){
  const {label}=recipient(n)
- if(/\b(?:p2m|health|healthcare|tiffins?|agoda|district|booking|oyo|resort|lodging|merchant|stores?|shop|enterprises|traders|mart|limited|pvt|ltd|private|services|solutions|online|bank|paytm|technologies|payments?|recharge|unknown|india|com|retail|station|centre|center|medical|agency|bill|auto|cash|atm|fee|market|foods|industries|company|sons)\b/i.test(label)||/\bp2m\b/i.test(n))return false
+ // Merchant / eatery / stay names are never people, even when the bank
+ // truncates them (e.g. "TVK CASU" for casual dining, "HOUSE OF ...").
+ if(/\b(?:p2m|health|healthcare|hotels?|lodge|lodging|inn|suites?|resorts?|homestays?|restaurants?|cafe|cafes|cafeteria|tiffins?|bakery|bakeries|bakers|foods?|kitchens?|biryani|pizzeria|pizza|burgers?|mess|canteen|dhaba|eatery|eateries|grills?|sweets?|juices?|coffee|tea|chai|dosa|idli|meals?|snacks?|casual|dining|bistro|diner|trattoria|kebab|shawarma|momos?|catering|caterers|confectionery|desserts?|gelato|kulfi|chaat|milano|italiano|italia|agoda|district|booking|oyo|merchant|stores?|shop|enterprises|traders|mart|limited|pvt|ltd|private|services|solutions|online|bank|paytm|technologies|payments?|recharge|unknown|india|com|retail|station|centre|center|medical|agency|bill|auto|cash|atm|fee|market|industries|company|sons|textiles|jewellers|jewelers|travels|tours)\b/i.test(label)||/\bp2m\b/i.test(n))return false
+ if(/\bhouse\s+of\b/i.test(label)||/^(?:shree|shri|sri)\s+\p{L}{1,2}$/iu.test(label))return false
+ // Truncated merchant keywords: a token of 4+ letters that is a strict
+ // prefix of a merchant word (casu<casual, restau<restaurant, hote<hotel).
+ const merchantWords=['restaurant','casual','cafeteria','tiffin','biryani','pizzeria','eatery','canteen','kitchen','hotel','lodging','resort','homestay','coffee','burger','dhaba','bakery','sweets','juice','grill','mess','cafe','pizza']
+ if(label.toLowerCase().split(/[^a-z]+/).some(w=>w.length>=4&&merchantWords.some(k=>k.length>w.length&&k.startsWith(w))))return false
  if(/\bp2p\b/i.test(n))return true
  if(!/^[\p{L}\p{M}.'’-]+(?:\s+[\p{L}\p{M}.'’-]+){0,5}$/u.test(label))return false
  return /\b(?:mr|mrs|ms|shri|smt)\.?\s+\p{L}/iu.test(n)||/^(?:paid to|sent to|transferred to|money sent to)\s/i.test(n.trim())||(/\b(?:upi|imps|neft|rtgs)\b/i.test(n)&&label.includes(' '))
